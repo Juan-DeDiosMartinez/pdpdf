@@ -131,18 +131,22 @@ def make_multimodal_pdf(path: Path) -> None:
 
 
 def verify_repeated_label_context() -> None:
+    from dataclasses import replace
+
+    import pymupdf
+
     from pdf_annotator.domain.geometry import PageBounds
     from pdf_annotator.domain.identifiers import new_command_id
     from pdf_annotator.worker.review_localization import localize_item
     from pdf_annotator.worker.review_localization_text import PageMatcher, build_run
 
-    def line(text, y):
-        chars = [{"c": char, "origin": (40 + 5 * i, y),
-                  "bbox": (40 + 5 * i, y - 8, 45 + 5 * i, y + 2)}
+    def line(text, y, x=40):
+        chars = [{"c": char, "origin": (x + 5 * i, y),
+                  "bbox": (x + 5 * i, y - 8, x + 5 * i + 5, y + 2)}
                  for i, char in enumerate(text)]
         return {"dir": (1.0, 0.0), "wmode": 0,
                 "spans": [{"chars": chars, "flags": 0, "size": 10, "ascender": .8, "descender": -.2,
-                           "bbox": (40, y - 8, 40 + 5 * len(text), y + 2)}]}
+                           "bbox": (x, y - 8, x + 5 * len(text), y + 2)}]}
 
     bounds = PageBounds(300, 300)
     first = build_run([(0, line("A\t offine", 100)), (0, line("B\t", 113))], bounds)
@@ -155,6 +159,54 @@ def verify_repeated_label_context() -> None:
         assert result.status == expected and result.candidate_count == 2
         if expected == "text_exact":
             assert result.context_match_count == 1 and result.quads[0][0][1] < 100
+
+    item.update(context_before="Domanda: A", context_after="qui")
+    question = build_run([(0, line("Domanda:", 100)), (0, line("A\t", 113))], bounds)
+    alternative = build_run([(0, line("B\t offine qui", 126))], bounds)
+    answer = build_run([(0, line("A\t offine qui", 113))], bounds)
+    expected = PageMatcher((answer, alternative), bounds)
+    state, matches = expected.candidates("offine")
+    assert state == "text_exact"
+    expected_quads = expected.geometry(matches[0], new_command_id(), collapsed_whitespace=False)[1]
+    matcher = PageMatcher((question, answer, alternative), bounds)
+    result = localize_item(0, item, matcher, new_command_id())
+    assert (result.status, result.candidate_count, result.context_match_count) == ("text_exact", 2, 1)
+    assert result.source_range == {"run_index": 1, "start": 3, "end_exclusive": 9}
+    assert matcher.geometry(matcher.candidates("offine")[1][0], new_command_id(),
+                            collapsed_whitespace=False)[1] == expected_quads
+
+    different_tab = build_run([(0, line("A\t offine qui", 113, 41))], bounds)
+    different_tab = replace(answer, glyphs=(answer.glyphs[0], different_tab.glyphs[1], *answer.glyphs[2:]))
+    detached_line = line("A\t", 113)
+    detached_line["spans"].extend(line(" offine qui", 113, 160)["spans"])
+    detached_answer = build_run([(0, detached_line)], bounds)
+    failures = {
+        "tab shifted": ((question, different_tab, alternative), [], "qui"),
+        "different block": ((question, build_run([(1, line("A\t offine qui", 113))], bounds), alternative), [], "qui"),
+        "different orientation": ((question, replace(answer, lines=(replace(answer.lines[0], direction=(0., 1.)),)),
+                                    alternative), [], "qui"),
+        "different column": ((build_run([(0, line("Domanda:", 100, 160)), (0, line("A\t", 113))], bounds),
+                              answer, alternative), [], "qui"),
+        "detached answer column": ((question, detached_answer, alternative), [], "qui"),
+        "different boxes": ((question, answer, alternative), [pymupdf.Rect(35, 85, 100, 106)], "qui"),
+        "horizontal graphic barrier": ((question, answer, alternative), [pymupdf.Rect(35, 103, 100, 105)], "qui"),
+        "vertical graphic barrier": ((question, answer, alternative), [pymupdf.Rect(49, 103, 51, 120)], "qui"),
+        "different marker": ((question, build_run([(0, line("C\t offine qui", 113))], bounds), alternative), [], "qui"),
+        "duplicate marker-only runs": ((question, build_run([(0, line("A\t", 113))], bounds),
+                                       answer, alternative), [], "qui"),
+        "contradictory context": ((question, answer, alternative), [], "altrove"),
+    }
+    for label, (runs, graphics, after) in failures.items():
+        result = localize_item(0, {**item, "context_after": after},
+                               PageMatcher(runs, bounds, graphics=lambda: graphics), new_command_id())
+        assert (result.status, result.candidate_count, result.context_match_count) == ("ambiguous", 2, 0), label
+
+    repeated_question = build_run([(0, line("Domanda:", 150)), (0, line("A\t", 163))], bounds)
+    repeated_answer = build_run([(0, line("A\t offine qui", 163))], bounds)
+    matcher = PageMatcher((question, answer, repeated_question, repeated_answer), bounds)
+    result = localize_item(0, item, matcher, new_command_id())
+    assert (result.status, result.candidate_count, result.context_match_count, result.reason) == (
+        "ambiguous", 2, 2, "context_not_unique")
 
 
 def application_pdf_state(path: Path) -> dict:

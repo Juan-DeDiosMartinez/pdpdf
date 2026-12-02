@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 from math import hypot
 import re
-from typing import Iterator
+from typing import Callable, Iterator
 import unicodedata
 
 import pymupdf
@@ -179,6 +179,17 @@ def same_graphic_region(previous: dict, current: dict, graphics: list[pymupdf.Re
     return True
 
 
+def clear_graphic_path(first: pymupdf.Point, second: pymupdf.Point,
+                       graphics: list[pymupdf.Rect]) -> bool:
+    path = pymupdf.Rect(first, second).normalize()
+    for graphic in graphics:
+        a, b = first in graphic, second in graphic
+        if a != b or (not a and graphic.x0 <= path.x1 and path.x0 <= graphic.x1
+                      and graphic.y0 <= path.y1 and path.y0 <= graphic.y1):
+            return False
+    return True
+
+
 def base_textpage(page: pymupdf.Page, flags: int) -> pymupdf.TextPage:
     # The pinned binding's Page.get_textpage includes annotations. Run only
     # page contents through the same text device in canonical CropBox space,
@@ -286,9 +297,18 @@ def occurrences(text: str, query: str) -> Iterator[tuple[int, int]]:
 
 
 class PageMatcher:
-    def __init__(self, runs: tuple[TextRun, ...], bounds: PageBounds) -> None:
+    @classmethod
+    def for_page(cls, page: pymupdf.Page, *, base_only: bool) -> "PageMatcher":
+        bounds = page_bounds(page)
+        return cls(extract_runs(page, bounds, base_only=base_only), bounds,
+                   graphics=lambda: base_graphics(page))
+
+    def __init__(self, runs: tuple[TextRun, ...], bounds: PageBounds, *,
+                 graphics: Callable[[], list[pymupdf.Rect]] = list) -> None:
         self.runs = runs
         self.bounds = bounds
+        self._load_graphics = graphics
+        self._graphics: list[pymupdf.Rect] | None = None
         self.views = tuple(normalized(run.text) for run in runs)
         self.dehyphenated = {
             index: normalized(run.text, dehyphenate=True) for index, run in enumerate(runs)
@@ -325,6 +345,8 @@ class PageMatcher:
         prefix = normalized(before or "").text.strip()
         suffix = normalized(after or "").text.strip()
         if prefix:
+            if not left.endswith(prefix):
+                left = self.context_before_repeated_label(match.run_index, start, left)
             cut = len(left) - len(prefix)
             if not left.endswith(prefix) or (cut > 0 and word_character(left[cut - 1])
                                               and word_character(prefix[0])):
@@ -338,23 +360,89 @@ class PageMatcher:
                 return False
         return True
 
-    def context_after_repeated_label(self, index: int, end: int, default: str) -> str:
-        if index + 1 >= len(self.runs):
+    def context_before_repeated_label(self, index: int, start: int, default: str) -> str:
+        run = self.runs[index]
+        if start > run.lines[0].end or SEPARATOR in run.text[:start]:
             return default
+        bridge = self.repeated_label_boundary(index - 1)
+        if bridge is None:
+            return default
+        prior, label = bridge
+        if start < len(label):
+            return default
+        previous_text = prior.text[prior.lines[-2].start:prior.lines[-1].start]
+        return normalized((previous_text + run.text[:start]).rsplit(SEPARATOR, 1)[-1]).text.rstrip()
+
+    def context_after_repeated_label(self, index: int, end: int, default: str) -> str:
+        start = self.runs[index].lines[-1].start
+        if end >= start:
+            return default
+        bridge = self.repeated_label_boundary(index)
+        if bridge is None:
+            return default
+        run, _label = bridge
+        following = self.runs[index + 1]
+        context = run.text[end:start] + following.text[:following.lines[0].end]
+        return normalized(context.split(SEPARATOR, 1)[0]).text.lstrip()
+
+    def repeated_label_boundary(self, index: int) -> tuple[TextRun, str] | None:
+        if not 0 <= index < len(self.runs) - 1:
+            return None
         run, following = self.runs[index:index + 2]
-        label_line, next_line = run.lines[-1], following.lines[0]
+        if len(run.lines) < 2:
+            return None
+        previous_line, label_line = run.lines[-2:]
+        next_line = following.lines[0]
+        if (previous_line.block_index != label_line.block_index
+                or label_line.block_index != next_line.block_index
+                or previous_line.direction != label_line.direction
+                or label_line.direction != next_line.direction):
+            return None
         start = label_line.start
         label = run.text[start:]
-        if (end >= start or label_line.block_index != next_line.block_index
-                or not label.endswith("\t") or not following.text.startswith(label)):
-            return default
-        # A label-only line may repeat the opening glyphs of the following
-        # line at the same coordinates. Read its full text only as context.
+        if (not label.endswith("\t") or not label[:-1] or SEPARATOR in label
+                or any(char.isspace() for char in label[:-1])
+                or run.text[previous_line.start:previous_line.end] == label
+                or not following.text.startswith(label)):
+            return None
+        # A boundary is usable only when every opening glyph, including the
+        # tab, repeats at the exact same position.
         for glyph, other in zip(run.glyphs[start:], following.glyphs[:len(label)], strict=True):
             if glyph is None or other is None or glyph.quad != other.quad:
-                return default
-        context = run.text[end:start] + following.text[:next_line.end]
-        return normalized(context.split(SEPARATOR, 1)[0]).text.lstrip()
+                return None
+        body = following.text[len(label):next_line.end]
+        first = len(label) + len(body) - len(body.lstrip())
+        if first >= next_line.end or following.glyphs[first] is None:
+            return None
+        prior_glyphs = [glyph for glyph in run.glyphs[previous_line.start:previous_line.end]
+                        if glyph is not None and not glyph.text.isspace()]
+        if not prior_glyphs:
+            return None
+        def left_midpoint(quad: PdfQuad) -> pymupdf.Point:
+            return pymupdf.Point((quad.upper_left.x + quad.lower_left.x) / 2,
+                                 (quad.upper_left.y + quad.lower_left.y) / 2)
+
+        marker = left_midpoint(run.glyphs[start].quad)
+        body_start = left_midpoint(following.glyphs[first].quad)
+        previous = left_midpoint(prior_glyphs[0].quad)
+        dx, dy = label_line.direction
+        tab = run.glyphs[-1].quad
+        # A detached body on the same baseline can belong to another column.
+        height = hypot(tab.upper_right.x - tab.lower_right.x, tab.upper_right.y - tab.lower_right.y)
+        gap = (body_start.x - tab.upper_right.x) * dx + (body_start.y - tab.upper_right.y) * dy
+        if gap > height:
+            return None
+        advance = (marker.x - previous.x) * dx + (marker.y - previous.y) * dy
+        last = prior_glyphs[-1].quad.upper_right
+        if not 0 <= advance <= (last.x - previous.x) * dx + (last.y - previous.y) * dy:
+            return None
+        preceding = pymupdf.Point(previous.x + advance * dx, previous.y + advance * dy)
+        if self._graphics is None:
+            self._graphics = self._load_graphics()
+        if (not clear_graphic_path(preceding, marker, self._graphics)
+                or not clear_graphic_path(marker, body_start, self._graphics)):
+            return None
+        return run, label
 
     def geometry(self, match: Match, page_text_id: str, *, collapsed_whitespace: bool
                  ) -> tuple[tuple[TextCharacter, ...], tuple[PdfQuad, ...]]:

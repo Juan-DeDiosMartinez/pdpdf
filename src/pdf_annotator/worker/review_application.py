@@ -19,7 +19,7 @@ from ..services.review_contract.corrections import validate_item
 from ..util.paths import FileIdentity, identify_file
 from .managed_corrections import collect_managed
 from .review_localization import Localization, localize_document, localize_item, page_comment_positions
-from .review_localization_text import PageMatcher, extract_runs, page_bounds
+from .review_localization_text import PageMatcher
 from .review_snapshot import ReviewError, ReviewSnapshotStore
 from .review_targets import localized_command
 from .text_service import WorkerTextService
@@ -119,8 +119,7 @@ class ReviewApplicationWorker:
             return {"status": "target_changed", "reason": "base_page_changed"}
 
         historical = Localization(**proof["localization"])
-        bounds = page_bounds(page)
-        matcher = PageMatcher(extract_runs(page, bounds, base_only=True), bounds)
+        matcher = PageMatcher.for_page(page, base_only=True)
         live = localize_item(0, proposal, matcher, new_command_id())
         if proposal["operation"] == "comment" and (historical.status == "page_fallback" or live != historical):
             live = replace(historical, status="page_fallback",

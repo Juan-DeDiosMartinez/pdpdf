@@ -9,7 +9,7 @@ import pymupdf
 from ..domain.geometry import PdfPoint
 from ..domain.identifiers import new_command_id
 from ..domain.serialization import point_to_payload, quad_to_payload
-from .review_localization_text import PageMatcher, extract_runs, page_bounds
+from .review_localization_text import PageMatcher
 
 
 STATUSES = ("text_exact", "text_normalized", "page_fallback", "ambiguous", "unresolved")
@@ -136,13 +136,12 @@ def localize_document(document: pymupdf.Document, corrections: list[dict[str, An
             results.extend(localize_item(index, item, None, page_text_id) for index, item in items)
             continue
         page = document[page_index]
-        bounds = page_bounds(page)
-        matcher = PageMatcher(extract_runs(page, bounds, base_only=base_only), bounds)
+        matcher = PageMatcher.for_page(page, base_only=base_only)
         page_results = [localize_item(index, item, matcher, page_text_id) for index, item in items]
         fallback = [result for result in page_results if result.operation == "comment" and not result.applicable]
         positions = page_comment_positions(page, len(fallback)) if fallback else []
         for result, position in zip(fallback, positions, strict=True):
-            if not bounds.contains(PdfPoint(*position)):
+            if not matcher.bounds.contains(PdfPoint(*position)):
                 raise ValueError("Posizione di commento fuori pagina")
             result.status, result.applicable, result.comment_position = "page_fallback", True, position
         results.extend(page_results)

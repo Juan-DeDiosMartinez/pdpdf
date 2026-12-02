@@ -156,6 +156,10 @@ def test_multimodal_repeated_label_only_extends_context_at_same_native_position(
     run_fixture("verify-repeated-label", tmp_path)
 
 
+def test_multimodal_code_wrap_requires_native_evidence(tmp_path):
+    run_fixture("verify-code-wrap", tmp_path)
+
+
 @pytest.mark.parametrize("mode", ["partial", "suspended", "cancelled"])
 def test_barrier_outcomes_and_selective_recovery(tmp_path, manager, scheduler, mode):
     session = _opened(manager, _make_pdf(tmp_path / "source.pdf"))

@@ -209,6 +209,103 @@ def verify_repeated_label_context() -> None:
         "ambiguous", 2, 2, "context_not_unique")
 
 
+def verify_code_wrap() -> None:
+    import pymupdf
+
+    from pdf_annotator.domain.geometry import PageBounds
+    from pdf_annotator.domain.identifiers import new_command_id
+    from pdf_annotator.worker.review_localization import localize_item
+    from pdf_annotator.worker.review_localization_text import PageMatcher, build_run
+
+    bounds = PageBounds(1800, 400)
+    query = 'device.refresh("now")'
+    item = proposal(query)
+    item.update(context_before="Usiamo", context_after=", poi")
+
+    def line(y, *pieces, x=40):
+        x0 = x
+        spans = []
+        for font, text in pieces:
+            chars = []
+            for char in text:
+                width = 6 if font == "Code" else (4 if char in " i." else 7)
+                chars.append({"c": char, "origin": (x, y), "bbox": (x, y - 8, x + width, y + 2)})
+                x += width
+            spans.append({"font": font, "chars": chars, "flags": 0, "size": 10, "color": 0,
+                          "ascender": .8, "descender": -.2,
+                          "bbox": (chars[0]["origin"][0], y - 8, x, y + 2)})
+        return {"dir": (1., 0.), "wmode": 0, "bbox": (x0, y - 8, x, y + 2), "spans": spans}
+
+    def result(runs, graphics=(), **fields):
+        return localize_item(0, {**item, **fields}, PageMatcher(runs, bounds, graphics=lambda: graphics),
+                             new_command_id())
+
+    left = line(100, ("Prose", "Usiamo "), ("Code", "device."))
+    right = line(113, ("Code", "refresh"), ("Prose", '("now"), poi'))
+    run = build_run([(0, left), (0, right)], bounds)
+    hit = result((run,))
+    assert (hit.status, hit.candidate_count, hit.context_match_count) == ("text_normalized", 1, 1)
+    assert hit.matched_text == 'device.\nrefresh("now")'
+    assert hit.source_range == {"run_index": 0, "start": 7, "end_exclusive": 29}
+    assert len(hit.quads) == 2 and hit.quads[0][0][0] > hit.quads[1][0][0]
+    assert hit.quads[0][0][1] == 92 and hit.quads[1][0][1] == 105
+
+    standalone = build_run([(0, line(140, ("Code", "module."))),
+                            (0, line(153, ("Code", "compute(), then")))], bounds)
+    hit = result((standalone,), original_text="module.compute()", context_before=None, context_after=", then")
+    assert hit.applicable and hit.context_match_count == 1 and len(hit.quads) == 2
+
+    corrupt = line(113, ("Code", "refresh"), ("Prose", '("now"), poi'))
+    glyph = corrupt["spans"][1]["chars"][2]
+    x0, y0, _, y1 = glyph["bbox"]
+    glyph["bbox"] = (x0, y0, x0, y1)
+    detached = line(113, ("Code", "refresh"))
+    detached["spans"].extend(line(113, ("Prose", '("now"), poi'), x=145)["spans"])
+    negative = {
+        "autonomous instructions": (line(100, ("Code", "device();")), right, 0, ()),
+        "native trailing space": (line(100, ("Prose", "Usiamo "), ("Code", "device. ")), right, 0, ()),
+        "native indentation": (left, line(113, ("Code", '    refresh("now"), poi')), 0, ()),
+        "geometric indentation": (left, line(113, ("Code", "refresh"), ("Prose", '("now"), poi'), x=55), 0, ()),
+        "unclosed string": (line(100, ("Prose", 'Usiamo " '), ("Code", "device.")), right, 0, ()),
+        "typographic quote": (line(100, ("Prose", "Usiamo “ "), ("Code", "device.")), right, 0, ()),
+        "comment": (line(100, ("Prose", "// Usiamo "), ("Code", "device.")), right, 0, ()),
+        "open block comment": (line(100, ("Prose", "/* Usiamo "), ("Code", "device.")), right, 0, ()),
+        "paragraph separation": (left, line(117, ("Code", "refresh"), ("Prose", '("now"), poi')), 0, ()),
+        "column": (left, line(113, ("Code", "refresh"), ("Prose", '("now"), poi'), x=250), 0, ()),
+        "detached span": (left, detached, 0, ()),
+        "separate block": (left, right, 1, ()),
+        "table row": (left, right, 0, (pymupdf.Rect(20, 102, 300, 103),)),
+        "different boxes": (left, right, 0, (pymupdf.Rect(20, 85, 200, 104),)),
+        "proportional prose": (line(100, ("Prose", "device.")),
+                               line(113, ("Prose", 'refresh("now"), poi')), 0, ()),
+        "no call": (left, line(113, ("Code", "refresh"), ("Prose", ", poi")), 0, ()),
+        "insufficient glyph geometry": (left, corrupt, 0, ()),
+    }
+    for label, (first, second, block, graphics) in negative.items():
+        bad = build_run([(0, first), (block, second)], bounds)
+        hit = result((bad,), graphics, context_before=None)
+        assert not hit.applicable and hit.candidate_count == 0, label
+    for fields in ({"context_before": "Altro"}, {"context_after": ", altrove"}):
+        hit = result((run,), **fields)
+        assert not hit.applicable and hit.candidate_count == 1 and hit.context_match_count == 0
+    assert result((run,), context_before=None, context_after=None).candidate_count == 0
+
+    second = build_run([(1, line(170, ("Prose", "Usiamo "), ("Code", "device."))),
+                        (1, line(183, ("Code", "refresh"), ("Prose", '("now"), poi')))], bounds)
+    hit = result((run, second))
+    assert (hit.status, hit.candidate_count, hit.context_match_count) == ("ambiguous", 2, 2)
+    assert result((run,) * 65).candidate_count == 0
+
+    exact = build_run([(1, line(190, ("Code", query)))], bounds)
+    hit = result((run, exact), context_before="incompatibile")
+    assert hit.status == "text_exact" and hit.source_range["run_index"] == 1
+    wrapped = build_run([(0, left), (0, line(113, ("Code", "refresh"), ("Prose", '("fi"), poi')))], bounds)
+    ligature = build_run([(1, line(190, ("Code", 'device.refresh("ﬁ")')))], bounds)
+    hit = result((wrapped, ligature), original_text='device.refresh("fi")', context_before="incompatibile")
+    assert hit.status == "text_normalized" and hit.candidate_count == 1
+    assert hit.source_range["run_index"] == 1
+
+
 def application_pdf_state(path: Path) -> dict:
     import pymupdf
 
@@ -286,6 +383,8 @@ if __name__ == "__main__":
         make_multimodal_pdf(path)
     elif sys.argv[1] == "verify-repeated-label":
         verify_repeated_label_context()
+    elif sys.argv[1] == "verify-code-wrap":
+        verify_code_wrap()
     elif sys.argv[1] == "inspect-application":
         print(json.dumps(application_pdf_state(path), ensure_ascii=True))
     elif sys.argv[1] == "verify-application-evidence":

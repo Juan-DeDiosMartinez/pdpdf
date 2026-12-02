@@ -1,6 +1,7 @@
 """Native PDF text runs and reversible matching for the M20.2 experiment."""
 
 from dataclasses import dataclass, replace
+from itertools import islice
 from math import hypot
 import re
 from typing import Callable, Iterator
@@ -10,6 +11,9 @@ import pymupdf
 
 from pdf_annotator.domain.geometry import PageBounds, PdfPoint, PdfQuad
 from pdf_annotator.domain.text import TextCharacter, TextLine, selection_from_characters
+from .review_code_wrap import (
+    MAX_BOUNDARIES, MAX_GRAPHICS, MAX_PREFIX, MAX_QUERY, MEMBER, CodeWrap, member_call_wrap, safe_prefix,
+)
 
 
 EXTRACTION_FLAGS = pymupdf.TEXTFLAGS_RAWDICT & ~(
@@ -28,6 +32,7 @@ class TextRun:
     lines: tuple[TextLine, ...]
     unsupported_insertion_lines: frozenset[int]
     code_font: bool
+    code_wraps: tuple[CodeWrap, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,8 +107,14 @@ def build_run(raw_lines: list[tuple[int, dict]], bounds: PageBounds) -> TextRun:
     lines: list[TextLine] = []
     unsupported = set()
     code_font = False
+    code_wraps: list[CodeWrap] = []
     for line_index, (block_index, raw_line) in enumerate(raw_lines):
         if line_index:
+            previous_block, previous_line = raw_lines[line_index - 1]
+            if text and text[-1] == "." and previous_block == block_index and len(code_wraps) <= MAX_BOUNDARIES:
+                wrap = member_call_wrap(previous_line, raw_line, len(glyphs))
+                if wrap is not None:
+                    code_wraps.append(wrap)
             text.append("\n")
             glyphs.append(None)
         start = len(glyphs)
@@ -138,7 +149,7 @@ def build_run(raw_lines: list[tuple[int, dict]], bounds: PageBounds) -> TextRun:
                 previous = record
         if len(glyphs) > start:
             lines.append(TextLine(line_index, block_index, start, len(glyphs), direction))
-    return TextRun("".join(text), tuple(glyphs), tuple(lines), frozenset(unsupported), code_font)
+    return TextRun("".join(text), tuple(glyphs), tuple(lines), frozenset(unsupported), code_font, tuple(code_wraps))
 
 
 def split_ligature(previous: dict, current: dict) -> bool:
@@ -187,6 +198,25 @@ def clear_graphic_path(first: pymupdf.Point, second: pymupdf.Point,
         if a != b or (not a and graphic.x0 <= path.x1 and path.x0 <= graphic.x1
                       and graphic.y0 <= path.y1 and path.y0 <= graphic.y1):
             return False
+    return True
+
+
+def glyph_midpoint(quad: PdfQuad) -> pymupdf.Point:
+    return pymupdf.Point((quad.upper_left.x + quad.lower_right.x) / 2,
+                         (quad.upper_left.y + quad.lower_right.y) / 2)
+
+
+def continuous_code_glyphs(glyphs: tuple[TextCharacter | None, ...]) -> bool:
+    previous = None
+    for glyph in glyphs:
+        if glyph is None:
+            return False
+        if previous is not None:
+            gap = glyph.quad.upper_left.x - previous.upper_right.x
+            height = previous.lower_right.y - previous.upper_right.y
+            if gap > .5 * height:
+                return False
+        previous = glyph.quad
     return True
 
 
@@ -334,6 +364,40 @@ class PageMatcher:
                         continue
                     matches.add(Match(index, spans[start][0], spans[end - 1][1]))
         return "text_normalized", sorted(matches, key=lambda m: (m.run_index, m.start, m.end))
+
+    def code_wrapped_candidates(self, query: str) -> list[Match]:
+        if not 0 < len(query) <= MAX_QUERY or "." not in query or "\n" in query or not query.endswith(")"):
+            return []
+        boundaries = list(islice(((index, run, wrap) for index, run in enumerate(self.runs)
+                                  for wrap in run.code_wraps), MAX_BOUNDARIES + 1))
+        if len(boundaries) > MAX_BOUNDARIES:
+            return []
+        matches = []
+        for index, run, wrap in boundaries:
+            start, separator = wrap.start, wrap.separator
+            split = separator - start
+            end = start + len(query) + 1
+            if (start > MAX_PREFIX or not 0 < split < len(query)
+                    or run.text[start:separator] != query[:split] or MEMBER.match(query, split) is None
+                    or run.text[separator + 1:end] != query[split:]
+                    or not safe_prefix(run.text[:start])
+                    or (start and word_character(run.text[start - 1]))
+                    or not continuous_code_glyphs(run.glyphs[start:separator])
+                    or not continuous_code_glyphs(run.glyphs[separator + 1:end])):
+                continue
+            if (start and run.glyphs[start - 1] == run.glyphs[start]) or (
+                    end < len(run.glyphs) and run.glyphs[end] == run.glyphs[end - 1]):
+                continue
+            if self._graphics is None:
+                self._graphics = self._load_graphics()
+            if len(self._graphics) > MAX_GRAPHICS:
+                return []
+            # Use canonical glyph midpoints to exclude graphical barriers
+            # within the selected lines and across the single omitted newline.
+            edges = [glyph_midpoint(run.glyphs[i].quad) for i in (start, separator - 1, separator + 1, end - 1)]
+            if all(clear_graphic_path(a, b, self._graphics) for a, b in zip(edges, edges[1:])):
+                matches.append(Match(index, start, end))
+        return matches
 
     def context_agrees(self, match: Match, before: str | None, after: str | None,
                        side: str | None = None) -> bool:

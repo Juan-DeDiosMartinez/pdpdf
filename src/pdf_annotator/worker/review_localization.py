@@ -81,11 +81,16 @@ def localize_item(index: int, item: dict[str, Any], matcher: PageMatcher | None,
         result.reason = "no_text_reference"
         return result
     status, candidates = matcher.candidates(query)
+    wrapped = False
+    if not candidates and item["operation"] in ("replace", "delete") and any(
+            value and value.strip() for value in (before, after)):
+        candidates = matcher.code_wrapped_candidates(query)
+        wrapped = bool(candidates)
     result.candidate_count = len(candidates)
     if not candidates:
         result.reason = "target_not_found_in_native_text" if matcher.runs else "no_native_text_on_page"
         return result
-    context_required = len(candidates) > 1 or (
+    context_required = wrapped or len(candidates) > 1 or (
         item["operation"] == "comment" and item["original_text"] is None and after is not None)
     if context_required and (before or after):
         corroborated = [match for match in candidates if matcher.context_agrees(match, before, after, side)]

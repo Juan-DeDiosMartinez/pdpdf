@@ -1,6 +1,6 @@
 # Changelog
 
-## In preparazione
+## 0.20.2 — Candidata Windows x64
 
 - Migliorata la localizzazione delle correzioni multimodali con il recupero
   bidirezionale del contesto e la ricomposizione controllata delle chiamate
@@ -11,6 +11,8 @@
   del relativo gruppo di pagine.
 - Aggiornati gli avvisi di revisione e la documentazione pubblica.
   [Informativa privacy in inglese](PRIVACY.md)
+
+[Note di rilascio v0.20.2](RELEASE_NOTES_0_20_2.md)
 
 ## 0.20.1 — Windows x64
 

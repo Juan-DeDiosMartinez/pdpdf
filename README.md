@@ -35,10 +35,10 @@ La qualifica documenta le configurazioni provate e i limiti delle prove DPI. [Qu
    iniziale o usa **File → Apri**. Puoi anche passare il percorso del PDF
    come argomento a `fuPDF.exe`.
 
-La v0.20.1 portabile è **priva di firma digitale**. Su Windows 11, Smart App
+La candidata portabile v0.20.2 è **priva di firma digitale**. Su Windows 11, Smart App
 Control può impedirne l'esecuzione se il binario è sconosciuto. [Documentazione Microsoft su Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview)
 
-[Scarica fuPDF v0.20.1 per Windows x64](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/download/v0.20.1/fuPDF-0.20.1-windows-x64.zip) · [Release e sorgenti](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/tag/v0.20.1)
+[Note della candidata locale v0.20.2](RELEASE_NOTES_0_20_2.md) · [Scarica la stabile v0.20.1 per Windows x64](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/download/v0.20.1/fuPDF-0.20.1-windows-x64.zip) · [Release stabile e sorgenti](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/tag/v0.20.1)
 
 ## Dividi ed estrai pagine
 
@@ -98,7 +98,7 @@ che inserisci e possono applicare le proposte utilizzabili come annotazioni
 native. Salvi le modifiche con i normali comandi. Lettura e annotazione
 manuale funzionano offline.
 [Informativa sulla privacy](PRIVACY.md) · [Changelog](CHANGELOG.md) ·
-[Note della release v0.20.1](RELEASE_NOTES_0_20_1.md)
+[Note di rilascio v0.20.2](RELEASE_NOTES_0_20_2.md)
 
 ## Interoperabilità PDF
 

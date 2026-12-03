@@ -231,6 +231,8 @@ def prepare_portable(bundle: Path, records: list[dict[str, str]], root: Path,
     )
     notices = {
         Path("LICENSE"): root / "LICENSE",
+        Path("PRIVACY.md"): root / "PRIVACY.md",
+        Path("SECURITY.md"): root / "SECURITY.md",
         Path("THIRD_PARTY_NOTICES.md"): root / "packaging/windows/THIRD_PARTY_NOTICES.md",
         Path("LICENSES/CPython-3.14.10.txt"): base / "LICENSE.txt",
         Path("LICENSES/PyMuPDF-1.28.2.txt"): Path(distribution("PyMuPDF").locate_file(

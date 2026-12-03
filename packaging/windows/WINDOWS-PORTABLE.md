@@ -3,6 +3,9 @@
 Estrai l'intera cartella e mantieni insieme `fuPDF.exe` e `_internal`.
 fuPDF si avvia dalla cartella estratta e non installa il runtime di sistema.
 
+L'informativa in inglese `PRIVACY.md` descrive l'uso offline e i dati
+inviati a OpenAI quando avvii la revisione facoltativa.
+
 ## Prerequisito Microsoft Visual C++ x64
 
 Serve il **Microsoft Visual C++ Redistributable x64 v14 più recente

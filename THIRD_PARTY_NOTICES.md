@@ -1,6 +1,6 @@
 # Avvisi sulle licenze di terze parti
 
-Inventario della candidata portabile **fuPDF v0.20.1 per Windows x64**. Le versioni
+Inventario della candidata portabile **fuPDF v0.20.2 per Windows x64**. Le versioni
 derivano dai metadati dei pacchetti, dai binari e dalle risorse presenti nel
 candidato, con riscontro sui sorgenti versionati. Gli avvisi e i testi qui
 raccolti preparano la distribuzione pubblica. M22.7 ha prodotto ZIP binario

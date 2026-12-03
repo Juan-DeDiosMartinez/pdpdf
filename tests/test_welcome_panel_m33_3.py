@@ -26,7 +26,7 @@ def test_welcome_stays_centered_when_window_resizes(window, app):
                  if label.text() == "Apri un PDF")
     expected_labels = {
         "Apri un PDF", "Trascina un documento in questa finestra",
-        "Ctrl+O", f"fuPDF · v{application_version()}",
+        "Ctrl+O", f"pdpdf · v{application_version()}",
     }
     assert expected_labels <= {label.text() for label in window.welcome.findChildren(QLabel)}
     assert any(label.pixmap() and not label.pixmap().isNull()

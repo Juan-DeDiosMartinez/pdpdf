@@ -340,7 +340,7 @@ post-write failure leave no partial geometry or phantom successful history.
 ### AT-LINE-04 — Manual Acrobat round trip (M23.1)
 
 NOT RUN until recorded with current Adobe Acrobat: author several Lines there
-(thin, dashed, decorated, with comments), open/select/move/delete in fuPDF,
+(thin, dashed, decorated, with comments), open/select/move/delete in pdpdf,
 undo/redo, Save and Save As, reopen in both applications. Check endpoint
 positions, line endings, comments/author, native editability and an untouched
 Ink/editorial control. Automated PyMuPDF reopen is insufficient for this gate.
@@ -1702,10 +1702,10 @@ custom color displays its swatch without selecting or applying a preset.
 ### AT-HLC-04 — Manual Acrobat round-trip
 
 In Acrobat, create colored Highlights with opacity, author and comment text;
-include a custom color and a multiline range. Open in fuPDF, recolor, undo/redo,
+include a custom color and a multiline range. Open in pdpdf, recolor, undo/redo,
 Save and Save As. Reopen both results in Acrobat: verify editable native
 Highlight, exact quads, opacity, author, content and other comments. Save from
-Acrobat and reopen in fuPDF. This is a separate manual gate: synthetic fixtures
+Acrobat and reopen in pdpdf. This is a separate manual gate: synthetic fixtures
 and PyMuPDF reopening do not establish Acrobat interoperability. NOT RUN until
 manual evidence is recorded.
 
@@ -1745,7 +1745,7 @@ manual evidence is recorded.
 - **AT-DERIVE-02 — Native annotations and navigation.** Verify all seven
   tools, including grouped corrections, replies, popups and appearance.
   Keep retained-page links, external links, pertinent bookmarks and
-  hierarchy, page labels and metadata. Reopen in fuPDF, edit and save a
+  hierarchy, page labels and metadata. Reopen in pdpdf, edit and save a
   retained annotation.
 - **AT-DERIVE-03 — Live binding and transaction.** Include unsaved edits,
   keep source bytes, path and session history intact, reject stale identity
@@ -1861,7 +1861,7 @@ sanificato. Registrare in `M34_2_REPORT.md` gli esiti e le prove residue.
 
 **Esito locale.** AT-M34.2-01, AT-M34.2-03 e AT-M34.2-04 PASS.
 AT-M34.2-02 PASS per avvio, due percorsi da argomento, rendering,
-navigazione, conferme di chiusura e sovrascrittura di fuPDF, worker e
+navigazione, conferme di chiusura e sovrascrittura di pdpdf, worker e
 ritorno alla schermata iniziale.
 L'apertura da interfaccia è stata completata con il selettore Qt
 di ripiego. La conferma di sovrascrittura dei derivati è stata

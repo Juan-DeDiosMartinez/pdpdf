@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QAbstractButton, QLabel, QMenuBar, QTabBar, QToolB
 
 from pdf_annotator.app.main_window import MainWindow
 from pdf_annotator.app import typography
-from pdf_annotator.app.branding import WORDMARK_PATH
+from pdf_annotator.app.branding import ICON_PATH, WORDMARK_PATH
 from pdf_annotator.app.ui_chrome import CHROME, COLORS
 from pdf_annotator.viewer.layout_engine import LayoutMode
 from tests.conftest import close_window_discard, wait_until
@@ -43,14 +43,17 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
     for widget in (menu, window.file_menu, window.tabs.tabBar(), window.find_bar):
         assert widget.font().family() == window.font().family()
     assert menu.cornerWidget(Qt.Corner.TopLeftCorner) is window.chrome_brand
-    assert window.chrome_brand_name.accessibleName() == "fuPDF"
+    assert window.chrome_brand_name.accessibleName() == "pdpdf"
     wordmark = window.chrome_brand_name.pixmap()
     assert wordmark.hasAlphaChannel()
     assert wordmark.deviceIndependentSize().width() <= window.chrome_brand_name.width()
     assert QImage(str(WORDMARK_PATH)).width() >= 3 * window.chrome_brand_name.width()
     brand_icon = window.chrome_brand.findChild(QLabel, "chromeBrandIcon")
-    assert brand_icon.width() > 24
-    assert not brand_icon.pixmap().isNull()
+    assert brand_icon.geometry().right() < window.chrome_brand_name.geometry().left()
+    for pixmap, asset in ((brand_icon.pixmap(), ICON_PATH), (wordmark, WORDMARK_PATH)):
+        source = QImage(str(asset))
+        assert not pixmap.isNull() and pixmap.hasAlphaChannel()
+        assert abs(pixmap.width() - pixmap.height() * source.width() / source.height()) <= 2
     assert abs(brand_icon.geometry().center().y() - window.chrome_brand_name.geometry().center().y()) <= 1
     assert window.chrome_brand.isVisible()
     assert window.windowFlags() & Qt.WindowType.FramelessWindowHint
@@ -203,7 +206,7 @@ def test_qt_chrome_owns_caption_controls_and_background_move(chrome_window, monk
     assert flags & Qt.WindowType.FramelessWindowHint
     assert not flags & (Qt.WindowType.ExpandedClientAreaHint | Qt.WindowType.NoTitleBarBackgroundHint)
     assert flags & Qt.WindowType.WindowType_Mask == Qt.WindowType.Window
-    assert handle.title() == "fuPDF"
+    assert handle.title() == "pdpdf"
     assert not window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
     background = window.grab().toImage().pixelColor(0, 0)
     assert background.alpha() == 255 and background.name().upper() == CHROME.background.upper()

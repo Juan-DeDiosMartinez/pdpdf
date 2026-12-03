@@ -1,4 +1,4 @@
-"""Stock-hook frozen Qt import probe; deliberately independent of fuPDF."""
+"""Stock-hook frozen Qt import probe; deliberately independent of the application."""
 import PySide6
 from PySide6 import QtCore, QtGui, QtWidgets
 

@@ -1,9 +1,9 @@
-# Contribuire a fuPDF
+# Contribuire a pdpdf
 
 ## Segnalare un problema
 
 Usa le issue del repository pubblico. Indica la
-versione di fuPDF, il sistema Windows, i passi per riprodurre il problema,
+versione di pdpdf, il sistema Windows, i passi per riprodurre il problema,
 il risultato atteso e quello osservato. Per problemi grafici può essere utile
 indicare la scala dello schermo e il layout del documento. [Issue GitHub](https://github.com/Juan-DeDiosMartinez/fuPDF/issues)
 

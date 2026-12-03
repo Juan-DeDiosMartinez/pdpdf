@@ -98,10 +98,10 @@ VSVersionInfo(
   ffi=FixedFileInfo(filevers={numeric!r}, prodvers={numeric!r},
     mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[StringFileInfo([StringTable('040904B0', [
-    StringStruct('FileDescription', 'fuPDF'),
+    StringStruct('FileDescription', 'pdpdf'),
     StringStruct('FileVersion', '{version}'),
-    StringStruct('OriginalFilename', 'fuPDF.exe'),
-    StringStruct('ProductName', 'fuPDF'),
+    StringStruct('OriginalFilename', 'pdpdf.exe'),
+    StringStruct('ProductName', 'pdpdf'),
     StringStruct('ProductVersion', '{version}')
   ])]), VarFileInfo([VarStruct('Translation', [1033, 1200])])]
 )
@@ -110,7 +110,10 @@ VSVersionInfo(
 
 def prepare(root: Path = ROOT) -> None:
     assets = root / "src/pdf_annotator/assets"
-    required = [assets / "branding/fupdf.png"]
+    branding = assets / "branding"
+    icon = branding / "pdpdf.png"
+    required = [icon, icon.with_suffix(".svg"), branding / "pdpdf-wordmark.png",
+                branding / "pdpdf-wordmark.svg"]
     required += [assets / "fonts" / f"{family}-{style}.ttf"
                  for family in ("SourceSans3", "CourierPrime")
                  for style in ("Regular", "Bold", "Italic", "BoldItalic")]
@@ -119,7 +122,7 @@ def prepare(root: Path = ROOT) -> None:
     for path in required:
         if not path.is_file():
             raise FileNotFoundError(f"Required packaging resource missing: {path}")
-    (assets / "branding/fupdf.ico").write_bytes(icon_bytes(required[0]))
+    icon.with_suffix(".ico").write_bytes(icon_bytes(icon))
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     (root / "packaging/windows/version_info.txt").write_text(
         version_resource(project["project"]["version"]), encoding="utf-8")

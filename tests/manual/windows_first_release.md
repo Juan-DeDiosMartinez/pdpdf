@@ -58,10 +58,10 @@ $python = Join-Path $app '.venv\Scripts\python.exe'
 & $python -m pip install -r packaging/windows/requirements-build.txt
 if ($LASTEXITCODE -ne 0) { throw 'Installazione dipendenze di build fallita.' }
 & $python -m pip install --no-build-isolation -e .
-if ($LASTEXITCODE -ne 0) { throw 'Installazione fuPDF fallita.' }
+if ($LASTEXITCODE -ne 0) { throw 'Installazione pdpdf fallita.' }
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File packaging/windows/build.ps1 -Mode Windowed -DistributionCandidate -SystemVCRuntime
 if ($LASTEXITCODE -ne 0) { throw 'Build o verifica del pacchetto fallita.' }
-$bundle = Join-Path $app 'dist\windows\Python-3.14.10-system-crt-candidate\fuPDF'
+$bundle = Join-Path $app 'dist\windows\Python-3.14.10-system-crt-candidate\pdpdf'
 ```
 
 Il controllo esistente convalida provenienza, risorse e contenuti e
@@ -79,8 +79,8 @@ sorgenti già completato. La ricevuta deve restare nel pacchetto sorgenti.
 ```powershell
 $version = & $python -I -B -c "from pathlib import Path; import tomllib; print(tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])"
 if ($LASTEXITCODE -ne 0) { throw 'Versione del progetto non leggibile.' }
-$binaryZip = Join-Path $release "fuPDF-$version-windows-x64.zip"
-$sourceZip = Join-Path $release "fuPDF-$version-windows-x64-sources.zip"
+$binaryZip = Join-Path $release "pdpdf-$version-windows-x64.zip"
+$sourceZip = Join-Path $release "pdpdf-$version-windows-x64-sources.zip"
 foreach ($zip in $binaryZip, $sourceZip) {
     if (Test-Path -LiteralPath $zip) { throw "Asset già esistente: $zip" }
 }
@@ -100,9 +100,9 @@ binary, sources, commit, tree, receipt_hash = sys.argv[1:]
 with ZipFile(binary) as z:
     names = set(z.namelist())
     assert len(names) == len(z.namelist())
-    assert all(name.startswith("fuPDF/") for name in names)
-    assert {"fuPDF/fuPDF.exe", "fuPDF/LICENSE", "fuPDF/THIRD_PARTY_NOTICES.md",
-            "fuPDF/WINDOWS-PORTABLE.md"} <= names
+    assert all(name.startswith("pdpdf/") for name in names)
+    assert {"pdpdf/pdpdf.exe", "pdpdf/LICENSE", "pdpdf/THIRD_PARTY_NOTICES.md",
+            "pdpdf/WINDOWS-PORTABLE.md"} <= names
     forbidden = {"environment.json", "native-inventory.json", "vc_redist.x64.exe",
                  "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
                  "vcruntime140.dll", "vcruntime140_1.dll"}

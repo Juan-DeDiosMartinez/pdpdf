@@ -1,4 +1,4 @@
-# fuPDF — Project Specification
+# pdpdf — Project Specification
 
 **Status:** source of truth for product behavior  
 **Version:** 0.5\

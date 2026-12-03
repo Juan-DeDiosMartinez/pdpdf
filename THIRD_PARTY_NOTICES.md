@@ -97,7 +97,13 @@ e offerti con accesso equivalente a sorgenti e binario.
   sui contributi al progetto. Segoe UI è usato come font di sistema Windows.
   [Icone disegnate nel codice](src/pdf_annotator/app/ui_chrome.py)
 
-### Branding fuPDF
+### Branding pdpdf
+
+Il simbolo e il wordmark pdpdf sono stati forniti dal titolare del progetto.
+I master SVG e i PNG trasparenti sono in `src/pdf_annotator/assets/branding/`.
+L’ICO pdpdf deriva dal PNG del simbolo mediante `packaging/windows/prepare.py`.
+
+### Branding storico fuPDF
 
 | Risorsa | Provenienza e autorizzazione |
 | --- | --- |

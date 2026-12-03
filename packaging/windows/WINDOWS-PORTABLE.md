@@ -1,7 +1,9 @@
-# fuPDF portabile per Windows x64
+# pdpdf portabile per Windows x64
 
-Estrai l'intera cartella e mantieni insieme `fuPDF.exe` e `_internal`.
-fuPDF si avvia dalla cartella estratta e non installa il runtime di sistema.
+Per i pacchetti storici fuPDF usa `fuPDF.exe` e le istruzioni della relativa release.
+
+Estrai l'intera cartella e mantieni insieme `pdpdf.exe` e `_internal`.
+pdpdf si avvia dalla cartella estratta e non installa il runtime di sistema.
 
 L'informativa in inglese `PRIVACY.md` descrive l'uso offline e i dati
 inviati a OpenAI quando avvii la revisione facoltativa.
@@ -55,7 +57,7 @@ Lo ZIP non include DLL Visual C++ app-local né l'installer Microsoft.
 
 ## Licenze, sorgenti e Qt
 
-`LICENSE` e `THIRD_PARTY_NOTICES.md` descrivono fuPDF e le dipendenze.
+`LICENSE` e `THIRD_PARTY_NOTICES.md` descrivono pdpdf e le dipendenze.
 Le librerie Qt, PySide6 e Shiboken 6.11.2 sono collegate dinamicamente.
 Per modifiche a tali librerie, conserva l'intera struttura della cartella
 e lavora su una copia scrivibile. Sostituisci insieme le DLL Qt 6 Core,
@@ -64,7 +66,7 @@ Gui, Widgets e Network, le estensioni `Qt*.pyd`, `pyside6.abi3.dll`,
 nomi, percorsi, architettura Windows x64 e interfacce compatibili.
 Il gruppo va prodotto con toolchain e ABI coerenti. Confronta import
 ed export, controlla i moduli caricati, quindi verifica apertura,
-rendering e Salva con nome. FuPDF consente la sostituzione delle
+rendering e Salva con nome. pdpdf consente la sostituzione delle
 librerie compatibili e il reverse engineering necessario al debug
 delle modifiche nei termini della LGPLv3.
 

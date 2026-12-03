@@ -1,4 +1,4 @@
-"""fuPDF desktop annotator. --smoke is a source-only historical M0 probe."""
+"""Desktop PDF annotator."""
 
 import argparse
 import multiprocessing as mp
@@ -10,6 +10,7 @@ from time import monotonic
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow
 
+from . import APPLICATION_NAME
 from .util.logging import configure_logging
 from .worker.client import RasterBudget, WorkerClient
 from .worker.protocol import Operation
@@ -46,7 +47,7 @@ class FoundationWindow(QMainWindow):
 
 def main(argv: list[str] | None = None) -> int:
     mp.freeze_support()
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog=APPLICATION_NAME, description=__doc__)
     parser.add_argument("--smoke", action="store_true", help="Probe bootstrap/shutdown, then exit")
     parser.add_argument("pdf_paths", nargs="*", metavar="PDF", help="Local PDF files to open")
     args = parser.parse_args(argv)
@@ -65,16 +66,16 @@ def main(argv: list[str] | None = None) -> int:
         except RuntimeError as error:
             logger.error("startup resources unavailable: %s", error)
             from PySide6.QtWidgets import QMessageBox
-            QMessageBox.critical(None, "fuPDF", str(error))
+            QMessageBox.critical(None, APPLICATION_NAME, str(error))
             return 2
-        logger.info("fuPDF bootstrap")
+        logger.info("%s bootstrap", APPLICATION_NAME)
         window = MainWindow()
         window.show()
         if args.pdf_paths:
             # Use the ordinary resolver/worker path after the GUI event loop starts.
             QTimer.singleShot(0, lambda: window.open_paths(args.pdf_paths))
         result = app.exec()
-        logger.info("fuPDF shutdown")
+        logger.info("%s shutdown", APPLICATION_NAME)
         return result
     if getattr(sys, "frozen", False):
         parser.error("--smoke is a source-only historical probe")

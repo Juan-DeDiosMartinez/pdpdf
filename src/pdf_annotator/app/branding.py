@@ -8,10 +8,12 @@ import tomllib
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
+from .. import APPLICATION_NAME
 
-APPLICATION_NAME = "fuPDF"
-ICON_PATH = Path(__file__).resolve().parents[1] / "assets/branding/fupdf.png"
-WORDMARK_PATH = ICON_PATH.with_name("wordmark.png")
+
+ICON_PATH = Path(__file__).resolve().parents[1] / "assets/branding/pdpdf.png"
+WINDOW_ICON_PATH = ICON_PATH.with_suffix(".ico")
+WORDMARK_PATH = ICON_PATH.with_name("pdpdf-wordmark.png")
 
 
 def application_version() -> str:
@@ -25,7 +27,7 @@ def application_version() -> str:
 
 def apply_branding(app: QApplication) -> None:
     app.setApplicationName(APPLICATION_NAME)
-    icon = QIcon(str(ICON_PATH))
-    if icon.isNull():
+    icon = QIcon(str(WINDOW_ICON_PATH))
+    if icon.pixmap(32, 32).isNull():
         raise RuntimeError("L'icona dell'applicazione non è disponibile.")
     app.setWindowIcon(icon)

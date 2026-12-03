@@ -40,7 +40,7 @@ class WelcomePanel(QScrollArea):
         group.setSpacing(0)
         logo = QLabel()
         # The official ICO is already cropped from the original PNG and shipped.
-        logo.setPixmap(QIcon(str(ICON_PATH.with_suffix(".ico"))).pixmap(QSize(90, 90), 3.0))
+        logo.setPixmap(QIcon(str(ICON_PATH)).pixmap(QSize(90, 90), 3.0))
         logo.setFixedSize(90, 90)
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         group.addWidget(logo, alignment=center)

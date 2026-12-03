@@ -19,9 +19,9 @@ a = Analysis(
     binaries=[],
     datas=[(str(assets / "fonts"), "pdf_annotator/assets/fonts"),
            (str(ROOT / "pyproject.toml"), "pdf_annotator"),
-           (str(assets / "branding/fupdf.png"), "pdf_annotator/assets/branding"),
-           (str(assets / "branding/fupdf.ico"), "pdf_annotator/assets/branding"),
-           (str(assets / "branding/wordmark.png"), "pdf_annotator/assets/branding"),
+           (str(assets / "branding/pdpdf.png"), "pdf_annotator/assets/branding"),
+           (str(assets / "branding/pdpdf.ico"), "pdf_annotator/assets/branding"),
+           (str(assets / "branding/pdpdf-wordmark.png"), "pdf_annotator/assets/branding"),
            (str(ROOT / "src/pdf_annotator/services/review_contract/prompt.txt"),
             "pdf_annotator/services/review_contract"),
            (str(ROOT / "src/pdf_annotator/services/review_contract/textual_prompt.txt"),
@@ -58,7 +58,7 @@ def needed_binary(entry):
 
 a.binaries = [entry for entry in a.binaries if needed_binary(entry)]
 # Frozen version lookup uses the packaged pyproject. Wheel metadata can
-# hold a direct_url.json pointing at the checkout used to install fuPDF.
+# hold a direct_url.json pointing at the checkout used to install the app.
 a.datas = [entry for entry in a.datas if not re.fullmatch(
     r"personal_pdf_annotator-[^/]+\.dist-info",
     entry[0].replace("\\", "/").partition("/")[0],
@@ -68,12 +68,12 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],
     exclude_binaries=True,
-    name="fuPDF",
+    name="pdpdf",
     debug=False,
     strip=False,
     upx=False,
     console=mode == "Console",
-    icon=str(assets / "branding/fupdf.ico"),
+    icon=str(assets / "branding/pdpdf.ico"),
     version=str(ROOT / "packaging/windows/version_info.txt"),
 )
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="fuPDF")
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="pdpdf")

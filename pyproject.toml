@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "personal-pdf-annotator"
 version = "0.20.2"
-description = "fuPDF: local desktop PDF annotation and editorial review"
+description = "pdpdf: local desktop PDF annotation and editorial review"
 requires-python = ">=3.14.10,<3.15"
 license = "AGPL-3.0-only"
 license-files = [
@@ -32,7 +32,10 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 pdf_annotator = ["assets/fonts/*.ttf", "assets/fonts/*.md", "assets/fonts/*.txt",
-                 "assets/branding/*.png", "assets/branding/*.ico", "services/review_contract/*.txt"]
+                 "assets/branding/pdpdf.png", "assets/branding/pdpdf-wordmark.png",
+                 "assets/branding/pdpdf.ico", "assets/branding/pdpdf.svg",
+                 "assets/branding/pdpdf-wordmark.svg",
+                 "services/review_contract/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

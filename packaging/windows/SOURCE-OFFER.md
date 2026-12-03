@@ -1,6 +1,6 @@
 # Sorgenti della distribuzione Windows x64
 
-La procedura riguarda fuPDF portabile con CPython 3.14.10 e CRT
+La procedura riguarda pdpdf portabile con CPython 3.14.10 e CRT
 Microsoft di sistema. Gli otto archivi upstream verificati in M22.6e
 e i loro SHA-256 costituiscono la base dello staging.
 Il set v0.19.0 aggiunge gli archivi sorgente di fontTools 4.69.1 e pypdf
@@ -8,7 +8,7 @@ Il set v0.19.0 aggiunge gli archivi sorgente di fontTools 4.69.1 e pypdf
 v0.20.0, v0.20.1 e v0.20.2 usano lo stesso set di dieci archivi upstream.
 
 Nel pacchetto di release, RELEASE-SOURCE.json identifica il commit,
-il tree e l'hash dell'archivio fuPDF da cui è stata eseguita la build.
+il tree e l'hash dell'archivio pdpdf da cui è stata eseguita la build.
 RELEASE-ASSETS.json, allegato nella stessa pagina, abbina per hash la
 ricevuta e i due ZIP. Per le candidate locali M30.1 e M34.2, BUILD-SOURCE.json
 registra il commit di base e l'hash dello snapshot effettivamente compilato,

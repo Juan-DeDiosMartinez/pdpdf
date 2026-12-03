@@ -37,8 +37,9 @@ try {
     if ($DistributionCandidate) { $label = 'Python-3.14.10-distribution-candidate' }
     if ($SystemVCRuntime) { $label = 'Python-3.14.10-system-crt-candidate' }
     $work = Join-Path $workRoot $label
+    if (-not $Probe) { $work = Join-Path $work 'pdpdf' }
     $dist = if ($Probe) { Join-Path $distRoot 'Diagnostics' } else { Join-Path $distRoot $label }
-    $name = if ($Probe) { 'QtProbeSanitized' } else { 'fuPDF' }
+    $name = if ($Probe) { 'QtProbeSanitized' } else { 'pdpdf' }
     $bundle = Join-Path $dist $name
     # Delete only the selected new build trees, preserving the failed artifacts.
     foreach ($entry in @(@($workRoot, $work), @($distRoot, $bundle))) {
@@ -72,8 +73,8 @@ try {
         & $python -I -m PyInstaller --noconfirm --clean --onedir --console --noupx --name $name --specpath $work --workpath $work --distpath $dist (Join-Path $PSScriptRoot 'qt_probe.py')
         $toc = Join-Path $work "$name\COLLECT-00.toc"
     } else {
-        & $python -I -m PyInstaller --noconfirm --clean --workpath $work --distpath $dist (Join-Path $PSScriptRoot 'fupdf.spec')
-        $toc = Join-Path $work 'fupdf\COLLECT-00.toc'
+        & $python -I -m PyInstaller --noconfirm --clean --workpath $work --distpath $dist (Join-Path $PSScriptRoot "$name.spec")
+        $toc = Join-Path $work "$name\COLLECT-00.toc"
     }
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller build failed.' }
     & $python -I $helper provenance --toc $toc --bundle $bundle --output (Join-Path $work 'native-inventory.json')

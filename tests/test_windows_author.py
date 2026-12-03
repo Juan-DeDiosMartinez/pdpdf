@@ -10,8 +10,8 @@ from pdf_annotator.app import windows_author
     ("", "login", "login"),
     (OSError(), "login", "login"),
     ("\x00", "login", "login"),
-    ("", "  ", "fuPDF"),
-    (AttributeError(), OSError(), "fuPDF"),
+    ("", "  ", "pdpdf"),
+    (AttributeError(), OSError(), "pdpdf"),
 ])
 def test_manual_annotation_author_precedence_and_fallback(monkeypatch, display, login, expected):
     calls = []

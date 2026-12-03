@@ -149,7 +149,7 @@ def check_bundle_contents(bundle: Path, expected: set[Path], private_paths: tupl
                     if not re.fullmatch(r"(?:[A-Za-z_]\w*/)*[A-Za-z_]\w*\.pyc", name, re.ASCII):
                         raise RuntimeError(f"Unexpected stdlib ZIP member: {name}")
                     check(modules.read(name), name)
-        if path == Path("fuPDF.exe"):
+        if path == Path("pdpdf.exe"):
             from PyInstaller.archive.readers import CArchiveReader
 
             executable = CArchiveReader(str(filename))
@@ -170,7 +170,7 @@ def prepare_portable(bundle: Path, records: list[dict[str, str]], root: Path,
     site = Path(sys.prefix) / "Lib/site-packages"
     base = Path(sys.base_prefix)
     assets = Path("pdf_annotator/assets")
-    expected = {Path("fuPDF.exe"), Path("_internal/base_library.zip")}
+    expected = {Path("pdpdf.exe"), Path("_internal/base_library.zip")}
 
     def verify_asset(relative: Path, source: Path) -> None:
         destination = Path("_internal") / relative
@@ -203,9 +203,9 @@ def prepare_portable(bundle: Path, records: list[dict[str, str]], root: Path,
     for relative in (
         assets / "fonts/COURIER_PRIME_OFL.txt",
         assets / "fonts/SOURCE_SANS_3_LICENSE.md",
-        assets / "branding/fupdf.ico",
-        assets / "branding/fupdf.png",
-        assets / "branding/wordmark.png",
+        assets / "branding/pdpdf.ico",
+        assets / "branding/pdpdf.png",
+        assets / "branding/pdpdf-wordmark.png",
         Path("pdf_annotator/services/review_contract/prompt.txt"),
         Path("pdf_annotator/services/review_contract/textual_prompt.txt"),
     ):

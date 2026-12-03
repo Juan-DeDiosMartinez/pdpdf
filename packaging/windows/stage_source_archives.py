@@ -58,7 +58,7 @@ def export_release_source(repository: Path, commit: str, output: Path) -> None:
     if resolved != commit:
         raise ValueError("The selected object is not the exact release commit")
     tree = check_output([*git, "rev-parse", commit + "^{tree}"], text=True).strip()
-    archive = output / f"fuPDF-source-{commit}.zip"
+    archive = output / f"pdpdf-source-{commit}.zip"
     receipt = output / "RELEASE-SOURCE.json"
     if archive.exists() or receipt.exists():
         raise FileExistsError("Release source archive or receipt already exists")

@@ -11,7 +11,7 @@ discussioni pubbliche. [Configurazione del canale riservato su GitHub](https://d
 
 ## Contenuto della segnalazione
 
-- Versione di fuPDF e versione di Windows.
+- Versione di pdpdf e versione di Windows.
 - Comportamento osservato, impatto e condizioni necessarie per riprodurlo.
 - Passi riproducibili con una fixture sintetica e, se utili, estratti di log
   ripuliti.

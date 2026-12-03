@@ -8,17 +8,19 @@ import sys
 import tempfile
 import traceback
 
+from .. import APPLICATION_NAME
+
 
 def windowed_log_path() -> Path:
     """Separate files avoid cross-process rotating-handler races."""
     root = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
-    directory = root / "fuPDF/logs"
+    directory = root / APPLICATION_NAME / "logs"
     try:
         directory.mkdir(parents=True, exist_ok=True)
     except OSError:
-        directory = Path(tempfile.gettempdir()) / "fuPDF/logs"
+        directory = Path(tempfile.gettempdir()) / APPLICATION_NAME / "logs"
         directory.mkdir(parents=True, exist_ok=True)
-    return directory / f"fuPDF-{os.getpid()}.log"
+    return directory / f"{APPLICATION_NAME}-{os.getpid()}.log"
 
 
 def configure_logging(path: Path | None = None) -> logging.Logger:

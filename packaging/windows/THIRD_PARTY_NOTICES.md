@@ -16,7 +16,7 @@ non richieste dalle licenze.
 
 | Componente nel pacchetto | Versione e licenza |
 | --- | --- |
-| fuPDF | GNU AGPLv3. Testo integrale in `LICENSE`. |
+| pdpdf | GNU AGPLv3. Testo integrale in `LICENSE`. |
 | PyMuPDF, MuPDF | 1.28.2, opzione GNU AGPLv3. I testi `LICENSES/PyMuPDF-1.28.2.txt` e `LICENSES/MuPDF-1.28.2.txt` provengono rispettivamente dal wheel e dalla tarball Artifex. Preservare gli avvisi Artifex e quelli dei componenti e font incorporati in MuPDF. |
 | Qt per Python e Qt | PySide6 Essentials, Shiboken6 e Qt 6.11.2. Il pacchetto usa Qt Core, Gui, Widgets e Network, i plugin Windows, ICO, stile, informazione di rete e TLS. Sono incluse le licenze GNU LGPLv3 e GPLv3. Applicare la LGPLv3 dove offerta. Copyright (C) The Qt Company Ltd. and other contributors, come indicato nelle DLL. I 96 cataloghi Qt, QtBase e Qt Help seguono l'opzione LGPLv3 per i file di modulo di QtTranslations. Resta aperta la mappatura delle librerie incorporate in QtBase. |
 | CPython | 3.14.10 x64, `python314.dll`, `python3.dll`, estensioni e libreria standard. Il file `LICENSES/CPython-3.14.10.txt` è quello fornito dalla distribuzione PSF e include termini storici e avvisi di terze parti, fra cui bzip2 1.0.8. |
@@ -55,7 +55,7 @@ storica Mesa resta aperta.
 
 ## Riferimenti per i sorgenti corrispondenti
 
-- **fuPDF** — il commit pubblico e il tree della candidata sono registrati
+- **pdpdf** — il commit pubblico e il tree della candidata sono registrati
   in RELEASE-SOURCE.json; usare RELEASE-ASSETS.json per il legame con gli
   asset. Il riferimento storico M22.7 è il commit
   `07a992d46f8b8c0d1dd5b3c737e0922b85578a8a`, tree

@@ -1,4 +1,4 @@
-"""Italian labels for fuPDF confirmations with standard Qt button roles."""
+"""Italian labels for application confirmations with standard Qt button roles."""
 
 from PySide6.QtWidgets import QMessageBox, QWidget
 

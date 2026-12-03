@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pdf_annotator.util.logging import configure_logging
+from pdf_annotator.util.logging import configure_logging, windowed_log_path
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,7 +74,7 @@ def test_windowed_logging_without_standard_streams(tmp_path, monkeypatch):
             sys.excepthook(type(error), error, error.__traceback__)
         for handler in logger.handlers:
             handler.flush()
-        text = next((tmp_path / "fuPDF/logs").glob("*.log")).read_text(encoding="utf-8")
+        text = next((tmp_path / "pdpdf/logs").glob("*.log")).read_text(encoding="utf-8")
         assert "startup diagnostic" in text and "Unhandled RuntimeError" in text
         # Do not put exception values or source lines into the diagnostic record.
         assert "private document payload" not in text
@@ -101,8 +101,19 @@ def test_console_logging_uses_existing_stream_without_disk(tmp_path, monkeypatch
     try:
         configure_logging().info("console diagnostic")
         assert "console diagnostic" in stream.getvalue()
-        assert not (tmp_path / "fuPDF").exists()
+        assert not (tmp_path / "pdpdf").exists()
     finally:
         for handler in logger.handlers:
             handler.close()
         logger.handlers = old_handlers
+
+
+def test_windowed_log_fallback_uses_new_brand(tmp_path, monkeypatch):
+    unavailable = tmp_path / "not-a-directory"
+    unavailable.touch()
+    monkeypatch.setenv("LOCALAPPDATA", str(unavailable))
+    monkeypatch.setattr("pdf_annotator.util.logging.tempfile.gettempdir", lambda: str(tmp_path))
+    path = windowed_log_path()
+    assert path.parent == tmp_path / "pdpdf/logs"
+    assert path.parent.is_dir() and path.name.startswith("pdpdf-")
+    assert not (tmp_path / "fuPDF").exists()

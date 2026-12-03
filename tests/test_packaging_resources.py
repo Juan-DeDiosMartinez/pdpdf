@@ -4,10 +4,11 @@ import struct
 import tomllib
 from types import SimpleNamespace
 
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QColor, QImage, QWindow
 
 from pdf_annotator.app import branding
-from pdf_annotator.app.branding import ICON_PATH, WORDMARK_PATH, apply_branding
+from pdf_annotator.app.branding import ICON_PATH, WINDOW_ICON_PATH, WORDMARK_PATH, apply_branding
 from pdf_annotator.app.canonical_fonts import _FILES, _FONT_DIR
 from pdf_annotator.services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES
 from pdf_annotator.worker.canonical_text_ap import _FONTS
@@ -20,7 +21,7 @@ PREPARE = runpy.run_path(str(ROOT / "packaging/windows/prepare.py"))
 def test_resources_and_branding_ignore_current_directory(app, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     apply_branding(app)
-    assert app.applicationName() == "fuPDF"
+    assert app.applicationName() == "pdpdf"
     assert not app.windowIcon().isNull()
     assert ICON_PATH.is_file()
     assert len(_FILES) == 8
@@ -29,9 +30,10 @@ def test_resources_and_branding_ignore_current_directory(app, tmp_path, monkeypa
 
 
 def test_ico_has_all_decodable_transparent_frames_and_is_reproducible():
-    blob = ICON_PATH.with_suffix(".ico").read_bytes()
+    blob = WINDOW_ICON_PATH.read_bytes()
     assert blob == PREPARE["icon_bytes"](ICON_PATH)
     assert struct.unpack_from("<HHH", blob) == (0, 1, 7)
+    source = QImage(str(ICON_PATH))
     dimensions = []
     for index in range(7):
         width, height, _, _, planes, bits, length, offset = struct.unpack_from(
@@ -41,6 +43,7 @@ def test_ico_has_all_decodable_transparent_frames_and_is_reproducible():
         assert image.pixelColor(0, 0).alpha() == 0
         assert (planes, bits) == (1, 32)
         assert (image.width(), image.height()) == (width or 256, height or 256)
+        assert image.width() == image.height()
         size = image.width()
         margin = round(size / 16)
         visible = [(x, y) for y in range(size) for x in range(size)
@@ -52,9 +55,34 @@ def test_ico_has_all_decodable_transparent_frames_and_is_reproducible():
         assert abs(top - (size - 1 - bottom)) <= 1
         logo_width, logo_height = right - left + 1, bottom - top + 1
         assert logo_height >= size - 2 * margin - 2
-        assert abs(logo_width - logo_height * 732 / 765) <= 2
+        assert abs(logo_width - logo_height * source.width() / source.height()) <= 2
         dimensions.append(size)
     assert tuple(dimensions) == PREPARE["SIZES"]
+
+
+def test_global_window_icon_keeps_square_pixmaps_across_dpi(app):
+    apply_branding(app)
+    window = QWindow()
+    icon = window.icon()
+    assert icon.cacheKey() == app.windowIcon().cacheKey()
+    assert sorted(size.toTuple() for size in icon.availableSizes()) == [
+        (size, size) for size in PREPARE["SIZES"]]
+
+    for dpr in (1, 1.25, 1.5, 2):
+        for size in (16, 32):
+            pixels = int(size * dpr)
+            physical_size = QSize(pixels, pixels)
+            pixmap = icon.pixmap(QSize(size, size), dpr)
+            assert pixmap.size() == physical_size
+            assert pixmap.devicePixelRatio() == dpr
+            # The Windows backend requests the native icon at DPR 1.
+            native = icon.pixmap(icon.actualSize(physical_size), 1)
+            assert native.size() == physical_size
+            for image in (pixmap.toImage(), native.toImage()):
+                assert image.hasAlphaChannel()
+                assert image.pixelColor(0, pixels // 2).alpha() == 0
+                assert image.pixelColor(pixels - 1, pixels // 2).alpha() == 0
+                assert image.pixelColor(pixels // 2, pixels // 2).alpha() == 255
 
 
 def test_icon_crop_keeps_faint_fringe_and_ignores_distant_noise():
@@ -78,6 +106,9 @@ def test_windows_metadata_comes_from_project_version():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     actual = (ROOT / "packaging/windows/version_info.txt").read_text(encoding="utf-8")
     assert actual == PREPARE["version_resource"](project["project"]["version"])
+    for field in ("FileDescription", "ProductName"):
+        assert f"StringStruct(\'{field}\', \'pdpdf\')" in actual
+    assert "StringStruct(\'OriginalFilename\', \'pdpdf.exe\')" in actual
     assert "CompanyName" not in actual and "LegalCopyright" not in actual
 
 
@@ -89,33 +120,38 @@ def test_prepare_rejects_missing_resources_before_writing(tmp_path):
 
 
 def test_build_configuration_contains_no_developer_checkout_path():
-    for filename in ("fupdf.spec", "build.ps1", "launcher.py", "prepare.py"):
+    for filename in ("pdpdf.spec", "build.ps1", "launcher.py", "prepare.py"):
         text = (ROOT / "packaging/windows" / filename).read_text(encoding="utf-8")
         assert "C:/Users/" not in text and "C:\\Users\\" not in text
 
 
 def test_windows_bundle_includes_the_registered_review_prompt_and_wordmark(monkeypatch):
-    spec = ROOT / "packaging/windows/fupdf.spec"
+    spec = ROOT / "packaging/windows/pdpdf.spec"
     monkeypatch.setenv("FUPDF_BUILD_MODE", "Windowed")
     config = runpy.run_path(str(spec), init_globals={
         "SPECPATH": str(spec.parent),
         "Analysis": lambda *args, **kwargs: SimpleNamespace(datas=kwargs["datas"], pure=[], binaries=[], scripts=[]),
         "PYZ": lambda *args: None,
-        "EXE": lambda *args, **kwargs: None,
-        "COLLECT": lambda *args, **kwargs: None,
+        "EXE": lambda *args, **kwargs: kwargs,
+        "COLLECT": lambda *args, **kwargs: kwargs,
     })
     prompt = PROMPT_PROFILES[DEFAULT_PROMPT_PROFILE].path
+    assert config["exe"]["name"] == config["coll"]["name"] == "pdpdf"
+    assert Path(config["exe"]["icon"]) == WINDOW_ICON_PATH
+    assert "imageformats/qico.dll" in config["kept_gui_plugins"]
     resources = {
         (Path(source), Path(destination)) for source, destination in config["a"].datas
     }
-    for asset in (prompt, WORDMARK_PATH):
+    for asset in (prompt, ICON_PATH, WINDOW_ICON_PATH, WORDMARK_PATH):
         assert asset.is_file()
         assert (asset, asset.parent.relative_to(ROOT / "src")) in resources
     assert (ROOT / "pyproject.toml", Path("pdf_annotator")) in resources
+    assert {source.name for source, dest in resources if dest.name == "branding"} == {
+        "pdpdf.png", "pdpdf.ico", "pdpdf-wordmark.png"}
 
 
 def test_windows_bundle_excludes_application_install_metadata(monkeypatch):
-    spec = ROOT / "packaging/windows/fupdf.spec"
+    spec = ROOT / "packaging/windows/pdpdf.spec"
     monkeypatch.setenv("FUPDF_BUILD_MODE", "Windowed")
     project = ("pdf_annotator/pyproject.toml", "project", "DATA")
     records = [
@@ -148,7 +184,7 @@ def test_welcome_version_comes_from_source_and_portable_project(tmp_path, monkey
 
 
 def test_system_crt_spec_excludes_only_known_dlls(monkeypatch):
-    spec = ROOT / "packaging/windows/fupdf.spec"
+    spec = ROOT / "packaging/windows/pdpdf.spec"
     entries = [
         ("VCRUNTIME140.dll", "source", "BINARY"),
         (r"PySide6\MSVCP140_1.DLL", "source", "BINARY"),

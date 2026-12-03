@@ -1,6 +1,6 @@
-# fuPDF
+# pdpdf
 
-fuPDF è un'applicazione desktop per leggere e annotare PDF su Windows. Puoi
+pdpdf, precedentemente denominato fuPDF, è un'applicazione desktop per leggere e annotare PDF su Windows. Puoi
 lavorare su più documenti in schede indipendenti e salvare i commenti come
 annotazioni native, mantenendo il testo originale del PDF.
 
@@ -28,14 +28,17 @@ Il pacchetto include Python. La variante per la prima distribuzione richiede
 il [Visual C++ Redistributable x64 v14 ufficiale più recente](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 La qualifica documenta le configurazioni provate e i limiti delle prove DPI. [Qualifica Windows](tests/manual/windows_release_qualification.md)
 
-1. Estrai tutto l'archivio ZIP in una cartella locale.
-2. Mantieni insieme `fuPDF.exe` e l'intera cartella `_internal`, con tutti i file
-   estratti e la struttura originale.
-3. Avvia `fuPDF.exe` dalla cartella estratta. Trascina un PDF sulla schermata
-   iniziale o usa **File → Apri**. Puoi anche passare il percorso del PDF
-   come argomento a `fuPDF.exe`.
+Per un pacchetto con il nuovo marchio, segui questi passaggi. Le build fuPDF
+v0.20.1 e v0.20.2 conservano il nome `fuPDF.exe`.
 
-La candidata portabile v0.20.2 è **priva di firma digitale**. Su Windows 11, Smart App
+1. Estrai tutto l'archivio ZIP in una cartella locale.
+2. Mantieni insieme `pdpdf.exe` e l'intera cartella `_internal`, con tutti i file
+   estratti e la struttura originale.
+3. Avvia `pdpdf.exe` dalla cartella estratta. Trascina un PDF sulla schermata
+   iniziale o usa **File → Apri**. Puoi anche passare il percorso del PDF
+   come argomento a `pdpdf.exe`.
+
+La candidata portabile fuPDF v0.20.2 è **priva di firma digitale**. Su Windows 11, Smart App
 Control può impedirne l'esecuzione se il binario è sconosciuto. [Documentazione Microsoft su Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview)
 
 [Note della candidata locale v0.20.2](RELEASE_NOTES_0_20_2.md) · [Scarica la stabile v0.20.1 per Windows x64](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/download/v0.20.1/fuPDF-0.20.1-windows-x64.zip) · [Release stabile e sorgenti](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/tag/v0.20.1)
@@ -60,7 +63,7 @@ confermate e ancora da salvare. La sostituzione di un file esistente
 richiede una conferma. Puoi annullare fino all’inizio della pubblicazione
 e aprire la cartella di destinazione dal riepilogo.
 
-Dalla v0.20.1, fuPDF mantiene testo selezionabile,
+Dalla v0.20.1 di fuPDF, l’app mantiene testo selezionabile,
 grafica, livelli, risorse di stampa e annotazioni native sulle pagine
 incluse. Alcune informazioni accessorie possono andare perse, tra cui
 metadati, dati Enfocus, tag di accessibilità, segnalibri e allegati di
@@ -69,7 +72,7 @@ I PDF derivati sono privi della firma e della certificazione del sorgente.
 I campi di modulo con resa verificabile possono diventare contenuto statico
 mantenendo aspetto e valore visibile.
 
-fuPDF rifiuta i PDF protetti in apertura. La divisione o l'estrazione può
+pdpdf rifiuta i PDF protetti in apertura. La divisione o l'estrazione può
 fermarsi per un modulo dinamico XFA, una firma visibile, una resa dei campi
 ambigua o una selezione che separa una correzione dalla sua motivazione.
 La pubblicazione è atomica per singolo file. Un'interruzione durante la
@@ -86,7 +89,7 @@ credenziali. Scegli profilo, modello e intervallo fisico, poi seleziona
 
 La revisione multimodale scolastica invia a OpenAI estratti PDF, che possono
 includere fino a una pagina adiacente per lato del gruppo e le annotazioni
-presenti. Solo dagli estratti per la revisione multimodale fuPDF rimuove
+presenti. Solo dagli estratti per la revisione multimodale pdpdf rimuove
 metadati accessori e file allegati. Se la rimozione non riesce, il batch
 non viene inviato. Testo, immagini e annotazioni possono ancora contenere
 dati personali o riservati.
@@ -142,16 +145,23 @@ avviare PyInstaller tramite lo script del progetto.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File packaging/windows/build.ps1 -Mode Windowed
 ~~~
 
-L'output è `dist/windows/Windowed/fuPDF/`. Per produrre la variante diagnostica,
+L'output è `dist/windows/Windowed/pdpdf/`. Per produrre la variante diagnostica,
 usa `-Mode Console`. Per ambiente sanificato, smoke test e inventario nativo,
 consulta le [istruzioni di packaging](tests/manual/windows_packaging.md) e la
 [qualifica dell'ambiente](tests/manual/windows_build_environment.md).
 Per preparare gli ZIP della prima distribuzione usa la
 [procedura di release Windows](tests/manual/windows_first_release.md).
 
+## Compatibilità con fuPDF
+
+Le correzioni nei PDF continuano a usare `/fuPDFCorrection`. Gli archivi di
+revisione restano in `%LOCALAPPDATA%\fuPDF\review-jobs` e la chiave API resta
+associata a `fuPDF/OpenAI` in Gestione credenziali Windows. I nuovi log si trovano
+in `%LOCALAPPDATA%\pdpdf\logs`, con ripiego in `%TEMP%\pdpdf\logs`.
+
 ## Licenza e contributi
 
-Il codice di fuPDF è distribuito sotto **GNU AGPLv3** (`AGPL-3.0-only`).
+Il codice di pdpdf è distribuito sotto **GNU AGPLv3** (`AGPL-3.0-only`).
 I componenti di terze parti mantengono i propri termini.
 [Testo della licenza](LICENSE) · [Avvisi e sorgenti delle
 dipendenze](THIRD_PARTY_NOTICES.md)

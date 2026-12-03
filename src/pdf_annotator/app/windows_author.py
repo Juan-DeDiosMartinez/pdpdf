@@ -3,6 +3,7 @@
 import ctypes
 from ctypes import wintypes
 
+from .. import APPLICATION_NAME
 from ..domain.editorial_metadata import EditorialMetadata
 
 
@@ -32,4 +33,4 @@ def manual_annotation_author() -> str:
         except (AttributeError, OSError, ValueError):
             continue
         return name
-    return "fuPDF"
+    return APPLICATION_NAME

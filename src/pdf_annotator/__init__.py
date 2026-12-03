@@ -1,1 +1,3 @@
-"""Personal PDF Annotator: M0 only."""
+"""Local PDF annotation and editorial review."""
+
+APPLICATION_NAME = "pdpdf"

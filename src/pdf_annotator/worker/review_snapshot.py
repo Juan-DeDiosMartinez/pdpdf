@@ -12,6 +12,7 @@ from ..services.review_batches import (
     check_interval, context_variants, make_batch,
 )
 from ..util.paths import FileIdentity, identify_file
+from .review_extract_privacy import ReviewExtractPrivacy, verify_review_extract
 
 if TYPE_CHECKING:
     import pymupdf
@@ -49,16 +50,27 @@ def write_extract(snapshot: ReviewSnapshot, first: int, last: int, destination: 
 
     # insert_pdf() drops replies, popups and grouped StrikeOuts. Select pages
     # on a disposable instance instead, and write only to the separate output.
-    with pymupdf.open(snapshot.path) as subset:
-        subset.select(range(first, last + 1))
-        annotations = {xref for page in subset for xref, _kind, _name in page.annot_xrefs()}
-        for xref in annotations:
-            kind, parent = subset.xref_get_key(xref, "IRT")
-            if kind == "xref" and int(parent.split()[0]) not in annotations:
-                # Keep the note but sever replies to a page outside this extract.
-                subset.xref_set_key(xref, "IRT", "null")
-                subset.xref_set_key(xref, "RT", "null")
-        subset.save(destination, garbage=3, deflate=True, no_new_id=True, raise_on_repair=True)
+    try:
+        with pymupdf.open(snapshot.path) as subset:
+            privacy = ReviewExtractPrivacy(subset)
+            privacy.strip_catalog()
+            subset.select(range(first, last + 1))
+            annotations = {xref for page in subset for xref, _kind, _name in page.annot_xrefs()}
+            for xref in annotations:
+                kind, parent = subset.xref_get_key(xref, "IRT")
+                if kind == "xref" and int(parent.split()[0]) not in annotations:
+                    # Keep the note but sever replies to a page outside this extract.
+                    subset.xref_set_key(xref, "IRT", "null")
+                    subset.xref_set_key(xref, "RT", "null")
+            privacy.strip_pages()
+            del privacy
+            subset.save(destination, garbage=3, deflate=True, no_new_id=True,
+                        preserve_metadata=False, incremental=False, raise_on_repair=True)
+        with pymupdf.open(destination) as candidate:
+            verify_review_extract(candidate, last - first + 1)
+    except (RuntimeError, ValueError, pymupdf.mupdf.FzErrorBase) as exc:
+        raise ReviewError("REVIEW_EXTRACT_PRIVACY_FAILED",
+                          "Impossibile rimuovere in sicurezza i dati accessori dall’estratto PDF.") from exc
 
 
 class ReviewSnapshotStore:

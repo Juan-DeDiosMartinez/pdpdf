@@ -228,11 +228,13 @@ def test_profile_descriptions_switch_and_fit_at_supported_widths(window, app, pd
         app.processEvents()
         assert dialog.grab().save(str(tmp_path / screenshot))
     multimodal, textual = descriptions.values()
-    assert "testo, immagini e impaginazione" in multimodal and "pagine vicine" in multimodal
-    assert "solo il testo" in textual and "brani adiacenti" in textual and "note pertinenti" in textual
-    assert "Il PDF resta sul computer" in textual and "soltanto alle pagine selezionate" in textual
+    assert "pagine adiacenti di contesto" in multimodal and "annotazioni presenti" in multimodal
+    assert "metadati accessori e i file allegati vengono rimossi" in multimodal
+    assert "testo estratto, i riferimenti alle pagine" in textual and "note pertinenti" in textual
+    assert "Il PDF e le immagini rimangono sul computer" in textual and "soltanto alle pagine selezionate" in textual
     for description in (multimodal, textual):
         assert "OpenAI" in description and "come annotazioni" in description and "comporta un costo" in description
+        assert "informazioni editoriali che inserisci vengono inviate" in description
         assert not any(term in description.lower() for term in ("json", "batch", "manifest", "pagine fisiche"))
     dialog.profile.setCurrentIndex(dialog.profile.findData(DEFAULT_PROMPT_PROFILE))
     assert dialog.notice.text() == multimodal

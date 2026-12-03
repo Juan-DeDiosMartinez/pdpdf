@@ -4,6 +4,9 @@ fuPDF è un'applicazione desktop per leggere e annotare PDF su Windows. Puoi
 lavorare su più documenti in schede indipendenti e salvare i commenti come
 annotazioni native, mantenendo il testo originale del PDF.
 
+**[Informativa sulla privacy (in inglese)](PRIVACY.md)** · Uso offline e dati
+inviati a OpenAI soltanto con la revisione facoltativa.
+
 ## Funzionalità
 
 - Scorrimento verticale continuo, vista singola o affiancata anche con copertina,
@@ -81,12 +84,19 @@ la tua chiave OpenAI e seleziona **Salva chiave**. Windows la conserva in Gestio
 credenziali. Scegli profilo, modello e intervallo fisico, poi seleziona
 **Avvia revisione**. L'uso dell'API può generare costi sul tuo account OpenAI.
 
-La revisione multimodale scolastica invia estratti PDF, che possono contenere
-pagine adiacenti, metadati e annotazioni. La revisione testuale invia il testo
-estratto in JSON, comprese le note pertinenti, e conserva localmente PDF e
-geometrie. Entrambi i profili inviano il contesto editoriale che inserisci e
-possono applicare le proposte utilizzabili come annotazioni native. Salvi le
-modifiche con i normali comandi. Lettura e annotazione manuale funzionano offline.
+La revisione multimodale scolastica invia a OpenAI estratti PDF, che possono
+includere fino a una pagina adiacente per lato del gruppo e le annotazioni
+presenti. Solo dagli estratti per la revisione multimodale fuPDF rimuove
+metadati accessori e file allegati. Se la rimozione non riesce, il batch
+non viene inviato. Testo, immagini e annotazioni possono ancora contenere
+dati personali o riservati.
+
+La revisione testuale invia il testo estratto in JSON, i riferimenti alle
+pagine ed eventuali note pertinenti. Il PDF, le immagini e le geometrie
+restano sul computer. Entrambi i profili inviano il contesto editoriale
+che inserisci e possono applicare le proposte utilizzabili come annotazioni
+native. Salvi le modifiche con i normali comandi. Lettura e annotazione
+manuale funzionano offline.
 [Informativa sulla privacy](PRIVACY.md) · [Changelog](CHANGELOG.md) ·
 [Note della release v0.20.1](RELEASE_NOTES_0_20_1.md)
 

@@ -1,102 +1,100 @@
-# Privacy
+# fuPDF Privacy Notice
 
-Questa informativa descrive il comportamento di fuPDF v0.20.1.
+## Working locally
 
-## Lettura e annotazione locale
+You can open, read, search, annotate, save and split PDFs or extract pages on
+your computer without an internet connection or an account. fuPDF has no
+telemetry, analytics, cloud sync, automatic update checks or automatic crash
+report uploads. The desktop app contacts OpenAI only as part of an AI review
+you start or retry. Links you open in a browser are handled by that browser
+and the linked site.
 
-fuPDF apre e modifica i PDF sul computer dell'utente. Il file e le annotazioni
-restano sul dispositivo finché non li condividi o avvii una revisione con IA.
-**Salva** scrive sul file aperto e **Salva con nome** scrive nel percorso scelto.
-I commenti fanno parte del PDF salvato. Le annotazioni manuali possono
-conservare come autore il nome visualizzato o il nome di accesso di Windows.
-Verifica commenti e metadati prima di condividere un PDF. L'editor funziona
-offline e fuPDF non raccoglie telemetria.
+Saved PDFs and derived PDFs can contain annotations and document metadata.
+Manual annotations can include your Windows display or sign-in name as the
+author. Check comments, metadata and attachments before sharing a PDF.
 
-Divisione ed estrazione di pagine scrivono localmente PDF separati. Possono
-conservare le annotazioni correnti, comprese quelle ancora da salvare, e i
-metadati pertinenti del documento di origine. Alcune informazioni
-accessorie possono andare perse. Verifica le annotazioni, i metadati
-e gli eventuali allegati rimasti prima di condividere un derivato.
+## Optional AI review
 
-## Revisione con IA
+When you select **Start review** (**Avvia revisione**), fuPDF prepares batches
+locally and sends them over HTTPS directly to the OpenAI Responses API using
+your API key. Both review modes send the review instructions, model and
+request settings, output format and any editorial details you enter, including
+the work, intended audience and additional instructions. Blank fields are
+omitted. A retry can send a batch again. The API can incur charges on your
+OpenAI account.
 
-L'invio inizia quando selezioni **Avvia revisione**. Per la **Revisione
-multimodale (scolastica)**, fuPDF raggruppa le pagine
-fisiche richieste e può aggiungere fino a una pagina adiacente per lato
-per ogni gruppo. Gli estratti derivano dallo stato del documento aperto,
-incluse eventuali modifiche in memoria. Possono conservare metadati e
-annotazioni delle pagine incluse, anche con allegati associati. FuPDF
-invia via HTTPS alla Responses API di OpenAI l'estratto PDF, la mappa delle
-pagine, le istruzioni del profilo e l'eventuale contesto editoriale compilato
-dall'utente. Un nuovo tentativo può inviare di nuovo un estratto. Usa la revisione
-solo con contenuti che sei autorizzato a trasmettere.
+- **Multimodal review** sends PDF extracts containing the selected physical
+  pages and up to one adjacent context page on each side of a batch. It sends a
+  map linking extract pages to physical pages in the original. Extracts come
+  from the current open document and include text, images, layout and
+  annotations, including unsaved edits. Before sending, fuPDF strips
+  document metadata, XMP, other accessory PDF data and embedded files,
+  including annotation attachments. A file attachment annotation can keep
+  its comment and visible appearance without the file. If fuPDF cannot
+  safely prepare and verify an extract, it skips sending that batch.
+  The request names the extract `pages.pdf`.
+- **Text review** sends extracted text in JSON, including block identifiers,
+  page numbers and relevant notes and references. Passages may cross the
+  selected range, and linked notes may come from other pages. The PDF,
+  page images, coordinates and detailed source mappings stay on your computer.
 
-Per la **Revisione testuale**, fuPDF invia alla stessa API le istruzioni,
-i campi editoriali compilati e il testo estratto in JSON. Può includere
-blocchi che attraversano l'intervallo e note pertinenti su altre pagine.
-Il PDF, le geometrie e la provenienza locale restano sul dispositivo.
-Le annotazioni sono limitate alle pagine selezionate. Un nuovo tentativo
-può inviare di nuovo un batch testuale.
+Start a review only if you are authorized to send the material, including any
+context pages, notes, annotations and editorial details. This removal only
+applies to the PDF extracts sent for multimodal review. Text, images and
+annotations can still reveal personal or confidential information. The
+original PDF, local snapshot and PDFs saved, split or extracted through the
+normal commands retain their usual handling. You can use manual review offline.
 
-La revisione usa la chiave API del tuo account o progetto OpenAI. Se la salvi
-dalla finestra **Chiave API…**, fuPDF la custodisce in Gestione credenziali
-Windows per l'utente corrente, nella voce `fuPDF/OpenAI`. I costi dell'API
-ricadono sul relativo account OpenAI. Per la revisione testuale, fuPDF
-distingue la stima iniziale dal costo calcolato con i dati di consumo
-restituiti dall'API. Negli ambienti di sviluppo, fuPDF può anche leggere `OPENAI_API_KEY`
-dalle variabili d'ambiente quando manca una chiave salvata.
+## API key and OpenAI data handling
 
-### Trattamento da parte di OpenAI
+If you save a key in **Chiave API…**, fuPDF stores it in Windows Credential
+Manager for the current Windows user under `fuPDF/OpenAI`. If no saved key is
+available, fuPDF can read the development environment variable
+`OPENAI_API_KEY`. It uses the key in the HTTPS authorization header. The
+review archive has no field for the key. Use **Chiave API… → Elimina chiave**
+to remove the saved copy. Clear the environment variable separately if you
+set it. Revoking the key is done in your OpenAI account.
 
-OpenAI riceve ed elabora i dati della richiesta secondo i termini e i
-controlli del tuo account API. FuPDF imposta `store: false` per disabilitare
-il salvataggio della risposta come stato applicativo di quella richiesta.
-OpenAI documenta separatamente log di monitoraggio
-degli abusi che possono contenere dati delle richieste e delle risposte e
-che, per impostazione predefinita, sono conservati fino a 30 giorni, con
-eccezioni. I controlli speciali dipendono dall'idoneità e dalle impostazioni
-del progetto OpenAI. Secondo la documentazione del provider, i dati dell'API
-sono esclusi dall'addestramento salvo adesione esplicita. Consulta i termini
-aggiornati per eccezioni e controlli applicabili ai file. [Controlli dei dati dell'API OpenAI](https://developers.openai.com/api/docs/guides/your-data)
+OpenAI processes API requests under the terms and data controls applicable to
+your API account or project. fuPDF sends `store: false` on both review modes
+to opt out of saving the response as application state through that setting.
+OpenAI documents separate processing and retention, including abuse-monitoring
+logs that may contain request and response content and are generally kept for
+up to 30 days by default. Exceptions and account-specific controls apply,
+including special rules for file inputs. OpenAI says API data is excluded from
+model training by default unless you explicitly opt in. See the [OpenAI API
+data controls](https://developers.openai.com/api/docs/guides/your-data) and
+[OpenAI Services Agreement](https://openai.com/policies/services-agreement/).
 
-## Dati locali della revisione e rimozione
+## Local review files and deletion
 
-Ogni job salva in `%LOCALAPPDATA%\fuPDF\review-jobs` una sottocartella con il
-proprio identificativo. Può contenere il manifesto e il contesto editoriale,
-risultati, estratti testuali nelle proposte, correzioni, report e registri dei
-tentativi con stato, uso e stime di costo. Lo snapshot PDF e gli estratti usati
-durante l'analisi sono in una cartella di lavoro temporanea. FuPDF li rilascia
-quando termina di usarli, per esempio alla chiusura regolare della scheda.
-Un'interruzione può lasciare temporanei residui.
+- fuPDF can keep a full working snapshot of the open PDF and separate
+  multimodal extracts in a local temporary folder. Extracts are released
+  when no longer needed. The snapshot can remain available for retries until
+  it is released or you close the document. An interruption can leave
+  temporary files behind. Local save and page extraction can also create
+  temporary files, and a failed save can leave a recovery copy.
+- Job files under `%LOCALAPPDATA%\fuPDF\review-jobs` stay on your computer
+  without an automatic expiry. The multimodal archive can contain editorial
+  details in its manifest, proposals quoting document text, results and
+  attempt records. Text review writes a report with results and usage
+  information. Its separate proposal archive is off by default. If you opt
+  in, it can contain quoted text, suggested changes and reasons, including
+  proposals that fuPDF did not apply.
+- General diagnostic logs are separate. The portable app without a console
+  normally writes them to `%LOCALAPPDATA%\fuPDF\logs` or to the Windows
+  temporary folder if that location is unavailable. Logs can contain
+  technical identifiers and paths from diagnostic traces.
 
-La casella **Conserva le proposte nell’archivio locale** è facoltativa e
-disattivata al prossimo avvio di una revisione testuale. Quando selezionata,
-`textual_proposals.json` conserva i campi delle proposte ammesse dai limiti
-del job, anche se poi rifiutate. Il file contiene estratti di testo
-potenzialmente riservati. Copie PDF, prompt, payload completi, risposte HTTP
-e credenziali restano fuori da questo file. Apri la cartella dal comando
-**Apri archivio**. Il file rimane sul dispositivo finché lo elimini.
-Al termine del job puoi eliminare solo `textual_proposals.json`, oppure
-rimuovere tutto il job con la procedura qui sotto.
+To remove an archive, identify the job with **Apri archivio**, close fuPDF,
+then delete that job's folder in File Explorer. You can also remove just
+`textual_proposals.json` if you enabled it. You can delete diagnostic logs
+and confirmed leftover temporary files after closing the app. Saved PDFs,
+exported copies and any data already sent to OpenAI are managed separately.
 
-I log diagnostici generali della versione portabile senza console sono
-separati, normalmente in `%LOCALAPPDATA%\fuPDF\logs`. Se la cartella non
-è disponibile, fuPDF usa la directory temporanea dell'utente. I log possono
-includere identificativi tecnici e percorsi dello stack.
+## Privacy questions
 
-1. Termina la revisione e chiudi fuPDF. Rimuovere i dati di un job impedisce
-   di recuperarne i risultati locali.
-2. Apri Esplora file e incolla `%LOCALAPPDATA%\fuPDF\review-jobs` nella barra
-   degli indirizzi.
-3. Identifica il job confrontando intervallo, modello e profilo in
-   `manifest.json` per la revisione multimodale o in `textual_report.json`
-   per quella testuale. Elimina solo la sottocartella del job
-   confermato. Se il job non è identificabile con sicurezza, lasciala intatta.
-
-Le annotazioni già salvate nei tuoi PDF e le copie esportate da te restano
-nei percorsi in cui le hai salvate. La rimozione del job agisce solo sui
-suoi file locali.
-
-Per rimuovere la chiave salvata, usa **Chiave API… → Elimina chiave** nella
-finestra di revisione. L'eliminazione locale della chiave e dei job è distinta
-dalla revoca della chiave e dai controlli di trattamento sul tuo account OpenAI.
+For general questions, use the public [fuPDF GitHub
+Issues](https://github.com/Juan-DeDiosMartinez/fuPDF/issues). Keep documents,
+API keys, private logs and personal information out of public posts. For a
+security vulnerability, see [SECURITY.md](SECURITY.md).

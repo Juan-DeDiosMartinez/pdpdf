@@ -86,10 +86,9 @@ def test_textual_dialog_native_save_reopen_and_usage(tmp_path, window):
     dialog.profile.setCurrentIndex(dialog.profile.findData(TEXTUAL_PROMPT_PROFILE))
     dialog.model.setCurrentIndex(dialog.model.findData(SOL_MODEL))
     notice = dialog.notice.text()
-    assert "analizza il testo e le note" in notice
-    assert "A OpenAI viene inviato solo il testo da analizzare" in notice
-    assert "Il PDF resta sul computer" in notice
-    assert "eventuali brani adiacenti e note pertinenti da altre pagine" in notice
+    assert "Vengono inviati a OpenAI il testo estratto" in notice
+    assert "Il PDF e le immagini rimangono sul computer" in notice
+    assert "riferimenti alle pagine e le eventuali note pertinenti" in notice
     assert "Le annotazioni sono applicate soltanto alle pagine selezionate" in notice
     wait_until(lambda: dialog.notice.height() >= dialog.notice.heightForWidth(dialog.notice.width()))
     assert dialog.notice.geometry().top() > dialog.configuration.geometry().bottom()

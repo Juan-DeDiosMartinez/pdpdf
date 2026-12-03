@@ -26,6 +26,7 @@ DIAGNOSTICS = {
     "persistence_failed": "Impossibile aggiornare l’archivio locale.",
     "review_recovery_unavailable": "Impossibile ricostruire il report dai risultati conservati.",
     "worker_unavailable": "Processo PDF non disponibile.",
+    "REVIEW_EXTRACT_PRIVACY_FAILED": "Impossibile rimuovere in sicurezza i dati accessori dall’estratto PDF.",
     "response_incomplete": "Risposta del modello incompleta.",
     "response_refused": "Il modello ha rifiutato la richiesta.",
     "invalid_proposal_json": "Il modello ha restituito un JSON non valido.",
@@ -49,15 +50,13 @@ REVIEW_NOTICE = (
     "Le correzioni vengono inserite nel PDF come annotazioni. L’utilizzo dell’IA comporta un costo."
 )
 MULTIMODAL_NOTICE = (
-    "L’IA analizza le pagine del PDF, considerando testo, immagini e impaginazione. "
-    "Indicata per libri scolastici e documenti con contenuti grafici. "
-    "Le pagine da analizzare vengono inviate a OpenAI, insieme alle eventuali pagine vicine utili come contesto."
+    "Vengono inviate a OpenAI le pagine selezionate, eventuali pagine adiacenti di contesto "
+    "e le annotazioni presenti. I metadati accessori e i file allegati vengono rimossi dall’estratto."
     "\n\n" + REVIEW_NOTICE
 )
 TEXTUAL_NOTICE = (
-    "L’IA analizza il testo e le note estratti dal documento, individuando refusi ed errori linguistici. "
-    "Indicata per narrativa e saggistica. A OpenAI viene inviato solo il testo da analizzare, "
-    "compresi eventuali brani adiacenti e note pertinenti da altre pagine. Il PDF resta sul computer."
+    "Vengono inviati a OpenAI il testo estratto, i riferimenti alle pagine e le eventuali note pertinenti. "
+    "Il PDF e le immagini rimangono sul computer."
     "\n\n" + REVIEW_NOTICE + " Le annotazioni sono applicate soltanto alle pagine selezionate."
 )
 CREDENTIAL_STATES = {

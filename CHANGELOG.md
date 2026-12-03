@@ -1,5 +1,17 @@
 # Changelog
 
+## In preparazione
+
+- Migliorata la localizzazione delle correzioni multimodali con il recupero
+  bidirezionale del contesto e la ricomposizione controllata delle chiamate
+  di codice spezzate dall’impaginazione.
+- Aggiornate le istruzioni del profilo multimodale scolastico.
+- Gli estratti multimodali destinati a OpenAI vengono preparati rimuovendo
+  metadati accessori e file allegati. Un errore di sanitizzazione blocca l’invio
+  del relativo gruppo di pagine.
+- Aggiornati gli avvisi di revisione e la documentazione pubblica.
+  [Informativa privacy in inglese](PRIVACY.md)
+
 ## 0.20.1 — Windows x64
 
 - Migliorata la compatibilità della divisione e dell’estrazione. I dati

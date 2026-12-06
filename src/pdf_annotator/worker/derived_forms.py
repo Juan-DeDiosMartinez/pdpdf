@@ -58,7 +58,7 @@ def prepare_forms(doc: "pymupdf.Document", catalog: dict, pages: dict[int, dict]
     form = _resolved(doc, catalog.get("/AcroForm", {}))
     xfa = _resolved(doc, form.get("/XFA", "null")) if isinstance(form, dict) else "null"
     if xfa not in ("null", []):
-        raise UnsupportedStructure("Il PDF contiene un modulo /XFA. La sua rappresentazione non può essere verificata.")
+        raise UnsupportedStructure("Il PDF contiene un modulo /XFA. La sua rappresentazione non può essere verificata.", reason="xfa_form")
     widgets = {xref for xref, (_, obj) in owners.items() if obj.get("/Subtype") == "/Widget"}
     if not widgets:
         if "/AcroForm" not in catalog:
@@ -85,7 +85,7 @@ def prepare_forms(doc: "pymupdf.Document", catalog: dict, pages: dict[int, dict]
             continue
         flag = _resolved(doc, obj.get("/F", "0"))
         if not isinstance(flag, str) or not flag.isdecimal():
-            raise UnsupportedStructure("I flag di visibilità di un campo del modulo non sono validi.")
+            raise UnsupportedStructure("I flag di visibilità di un campo del modulo non sono validi.", reason="invalid_visibility")
         flags = int(flag)
         rect = _resolved(doc, obj.get("/Rect"))
         empty_signature = (_widget_field(doc, xref, "FT") == "/Sig"
@@ -99,14 +99,14 @@ def prepare_forms(doc: "pymupdf.Document", catalog: dict, pages: dict[int, dict]
         if kind == "/Sig":
             if appearance is not None or _widget_field(doc, xref, "V") != "null":
                 raise UnsupportedStructure(
-                    "Un campo di firma visibile non può essere trasferito senza simulare una firma nel derivato.")
+                    "Un campo di firma visibile non può essere trasferito senza simulare una firma nel derivato.", reason="visible_signature")
             record("rimosso", "campi firma vuoti")
             continue
         if (appearance is None or obj.get("/OC", "null") != "null"
                 or flags & (1 | 2 | 4 | 8 | 16 | 32 | 256) != 4
                 or (isinstance(form, dict) and form.get("/NeedAppearances") == "true")):
             raise UnsupportedStructure(
-                "La rappresentazione a schermo e in stampa di un campo /Widget non può essere mantenuta.")
+                "La rappresentazione a schermo e in stampa di un campo /Widget non può essere mantenuta.", reason="widget_appearance")
         appendable_widgets.add(xref)
 
     for page in widget_pages & selected.keys():
@@ -144,5 +144,5 @@ def prepare_forms(doc: "pymupdf.Document", catalog: dict, pages: dict[int, dict]
                        for xref, digest in original_contents)
                 or editorial != annotation_checks[page]
                 or visual_digest(result) != expected):
-            raise UnsupportedStructure("La conversione del modulo cambierebbe l’aspetto o il contenuto della pagina.")
+            raise UnsupportedStructure("La conversione del modulo cambierebbe l’aspetto o il contenuto della pagina.", reason="widget_conversion")
     return render_checks

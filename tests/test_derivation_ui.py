@@ -22,8 +22,8 @@ from tests.test_save_m15 import ink, submit
 
 
 @pytest.fixture
-def window(app):
-    instance = MainWindow()
+def window(italian_window_options):
+    instance = MainWindow(**italian_window_options)
     instance.show()
     yield instance
     if instance.derivation_dialog is not None:

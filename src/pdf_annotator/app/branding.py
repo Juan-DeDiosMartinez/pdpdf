@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tomllib
 
+from PySide6.QtCore import QCoreApplication
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -29,5 +30,5 @@ def apply_branding(app: QApplication) -> None:
     app.setApplicationName(APPLICATION_NAME)
     icon = QIcon(str(WINDOW_ICON_PATH))
     if icon.pixmap(32, 32).isNull():
-        raise RuntimeError("L'icona dell'applicazione non è disponibile.")
+        raise RuntimeError(QCoreApplication.translate("Bootstrap", "The application icon is unavailable."))
     app.setWindowIcon(icon)

@@ -25,10 +25,10 @@ from tests.test_text_selection import _chunk, _index
 
 
 @pytest.fixture
-def m17_window(tmp_path: Path, app, pdf_fixture_copy):
+def m17_window(tmp_path: Path, italian_window_options, pdf_fixture_copy):
     path = tmp_path / "m17.pdf"
     pdf_fixture_copy(path)
-    window = MainWindow()
+    window = MainWindow(**italian_window_options)
     window.resize(900, 700)
     window.show()
     yield window, path

@@ -9,6 +9,9 @@ mode = os.environ.get("FUPDF_BUILD_MODE", "Windowed")
 if mode not in ("Console", "Windowed"):
     raise ValueError("FUPDF_BUILD_MODE must be Console or Windowed")
 assets = ROOT / "src/pdf_annotator/assets"
+catalogs = sorted((assets.parent / "translations").glob("pdpdf_*.ts"))
+if not catalogs:
+    raise FileNotFoundError("Application translation catalogs are missing")
 system_vc_runtime = os.environ.get("FUPDF_SYSTEM_VC_RUNTIME") == "1"
 is_vc_runtime_path = runpy.run_path(str(ROOT / "packaging/windows/build_environment.py"))[
     "is_vc_runtime_path"]
@@ -25,7 +28,8 @@ a = Analysis(
            (str(ROOT / "src/pdf_annotator/services/review_contract/prompt.txt"),
             "pdf_annotator/services/review_contract"),
            (str(ROOT / "src/pdf_annotator/services/review_contract/textual_prompt.txt"),
-            "pdf_annotator/services/review_contract")],
+            "pdf_annotator/services/review_contract")] +
+          [(str(catalog.with_suffix(".qm")), "pdf_annotator/translations") for catalog in catalogs],
     # TTFont discovers its sfnt table classes using table tags at runtime.
     hiddenimports=["fontTools.ttLib.tables._c_m_a_p", "fontTools.ttLib.tables._p_o_s_t",
                    "fontTools.ttLib.tables._m_a_x_p", "fontTools.ttLib.tables.G_S_U_B_"],

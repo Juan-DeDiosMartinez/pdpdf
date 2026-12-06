@@ -88,6 +88,8 @@ class Request:
 class ErrorInfo:
     code: str
     message: str
+    reason: str | None = None
+    recovery_paths: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,11 @@ def encode(message: Request | Response, raster_limit: int = MAX_SINGLE_RASTER_BY
     _validate_identity(message)
     meta = asdict(message)
     pixels = meta.pop("pixels", b"")
+    error = meta.get("error")
+    if error is not None:
+        for field in ("reason", "recovery_paths"):
+            if not error[field]:
+                del error[field]
     meta["message_type"] = "response" if isinstance(message, Response) else "request"
     # JSON rejects non-DTO objects; NaN/Inf never enter geometry through the wire.
     header = json.dumps(meta, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode()
@@ -142,6 +149,11 @@ def decode(frame: bytes, raster_limit: int = MAX_SINGLE_RASTER_BYTES) -> Request
         message = Request(**data)
     elif kind == "response":
         error = data.get("error")
+        if error is not None and "recovery_paths" in error:
+            paths = error["recovery_paths"]
+            if not isinstance(paths, list) or not all(isinstance(path, str) for path in paths):
+                raise ValueError("Invalid recovery paths")
+            error["recovery_paths"] = tuple(paths)
         data["error"] = ErrorInfo(**error) if error is not None else None
         if type(data.get("success")) is not bool or data["success"] == (error is not None):
             raise ValueError("Inconsistent response outcome")

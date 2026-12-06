@@ -79,7 +79,7 @@ def test_offline_pipeline_worker_undo_redo_then_user_save(tmp_path, manager, sch
     assert {model.kind for model in session.annotations.values()} == {
         AnnotationKind.REPLACE_TEXT, AnnotationKind.DELETE_TEXT, AnnotationKind.INSERT_TEXT, AnnotationKind.STICKY_NOTE}
     assert all(model.source == CommandSource.AI for model in session.annotations.values())
-    assert all(model.metadata.reason and model.metadata.author == "Revisione IA"
+    assert all(model.metadata.reason and model.metadata.author == "pdpdf AI"
                for model in session.annotations.values() if model.kind != AnnotationKind.STICKY_NOTE)
     assert session.dirty and session.document_revision == session.history_length == 6
     assert session.saved_revision == 0 and path.read_bytes() == before

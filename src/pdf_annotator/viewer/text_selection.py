@@ -398,7 +398,7 @@ class TextSelectionController:
                 self.pending = None
                 if ticket.gesture_generation == self._gesture_generation:
                     self.clear()
-                    self._failed(ErrorInfo("PROTOCOL_ERROR", "Risposta testuale non valida."))
+                    self._failed(ErrorInfo("PROTOCOL_ERROR", "Risposta testuale non valida.", reason="text_response"))
             return
         self.pending = None
         with delivery:
@@ -488,7 +488,7 @@ class TextSelectionController:
                     self.worker_cache_bytes = response.payload["cache_bytes"]
             except (KeyError, TypeError, ValueError):
                 self.clear()
-                self._failed(ErrorInfo("PROTOCOL_ERROR", "Risposta testuale non valida."))
+                self._failed(ErrorInfo("PROTOCOL_ERROR", "Risposta testuale non valida.", reason="text_response"))
                 return
         self._changed()
 

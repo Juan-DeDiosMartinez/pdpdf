@@ -160,7 +160,7 @@ class DocumentManager(QObject):
             self._report(document_id, ErrorInfo("SAVE_BUSY", "Attendi la fine del salvataggio prima di chiudere."))
             return False
         if session.deriving:
-            self._report(document_id, ErrorInfo("DERIVE_BUSY", "Attendi la conclusione dell’operazione sulle pagine."))
+            self._report(document_id, ErrorInfo("DERIVE_BUSY", "Attendi la conclusione dell’operazione sulle pagine.", reason="derive_in_progress"))
             return False
         if discard_changes:
             self.annotation_service.cancel_document(document_id)
@@ -189,7 +189,7 @@ class DocumentManager(QObject):
         # veto application close without already discarding the clean tabs.
         for session in self.sessions.values():
             if session.deriving:
-                self._report(session.document_id, ErrorInfo("DERIVE_BUSY", "Attendi la conclusione dell’operazione sulle pagine."))
+                self._report(session.document_id, ErrorInfo("DERIVE_BUSY", "Attendi la conclusione dell’operazione sulle pagine.", reason="derive_in_progress"))
                 return False
             if session.saving:
                 self._report(session.document_id, ErrorInfo("SAVE_BUSY", "Attendi la fine del salvataggio prima di chiudere."))
@@ -214,7 +214,7 @@ class DocumentManager(QObject):
         # This reservation runs only on the GUI thread and precedes spawn. It
         # covers OPENING/FAILED/CLOSING sessions as well as READY sessions.
         if self.derivations.reserves(identity):
-            self._report("", ErrorInfo("DERIVE_TARGET_IN_USE", "Il file è una destinazione riservata."))
+            self._report("", ErrorInfo("DERIVE_TARGET_IN_USE", "Il file è una destinazione riservata.", reason="destination_reserved"))
             return
         existing = self.destination_owner(identity.path_key, identity.file_key)
         if existing is not None:

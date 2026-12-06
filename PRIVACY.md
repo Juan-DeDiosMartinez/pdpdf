@@ -97,6 +97,6 @@ exported copies and any data already sent to OpenAI are managed separately.
 
 ## Privacy questions
 
-For general questions, use the public [GitHub Issues](https://github.com/Juan-DeDiosMartinez/fuPDF/issues). Keep documents,
+For general questions, use the public [GitHub Issues](https://github.com/Juan-DeDiosMartinez/pdpdf/issues). Keep documents,
 API keys, private logs and personal information out of public posts. For a
 security vulnerability, see [SECURITY.md](SECURITY.md).

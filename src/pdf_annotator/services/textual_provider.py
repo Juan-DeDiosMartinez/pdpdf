@@ -6,12 +6,13 @@ import asyncio
 from collections import deque
 from dataclasses import replace
 from decimal import Decimal, DecimalException
+from hashlib import sha256
 import json
 from typing import TYPE_CHECKING
 
 from ..domain.textual_review_limits import MAX_SESSION_PROPOSALS
 from .review_contract.metrics import estimated_cost, get_usage
-from .review_contract.prompt_profiles import PROMPT_PROFILES
+from .review_contract.prompt_profiles import PROMPT_PROFILES, instructions_with_explanation_language
 from .review_contract.responses import RunFailure
 from .review_contract.textual import (
     ProposalEnvelopeError, TextualPrompt, input_tokens, parse_proposals, planned_cost,
@@ -38,10 +39,12 @@ class TextualProviderReview:
         self.replies: list[TextualReply] = []
         self.proposals = 0
         self.reply_bytes = 0
-        instructions = PROMPT_PROFILES[job.settings.profile].path.read_text(encoding="utf-8")
+        base_instructions = PROMPT_PROFILES[job.settings.profile].path.read_text(encoding="utf-8")
+        instructions = instructions_with_explanation_language(base_instructions, job.settings.explanation_language)
         if isinstance(job._transport, OpenAIReviewTransport):
             job._transport.check_local_metadata(instructions)
         self.prompt = TextualPrompt(instructions, job._context)
+        self.effective_instructions_sha256 = sha256(instructions.encode("utf-8")).hexdigest()
         self.overhead = self.prompt.overhead_bytes()
         settings = job.settings
         self.planned_usd = sum((planned_cost(input_tokens(size, self.overhead), settings.max_output_tokens,
@@ -207,6 +210,7 @@ class TextualProviderReview:
         row["attempts"].append({"sent": result.sent, "error": error, "http_status": result.status,
                                 "request_id": result.headers.get("x-request-id"), "usage": usage,
                                 "usage_cost_usd": str(cost) if cost is not None else None,
+                                "effective_instructions_sha256": self.effective_instructions_sha256,
                                 "elapsed_seconds": round(elapsed, 3)})
         if result.sent:
             progress = job.progress

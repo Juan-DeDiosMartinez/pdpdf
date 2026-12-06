@@ -13,9 +13,11 @@ from PySide6.QtWidgets import (
 from ..util.paths import SaveTarget
 from ..worker.protocol import ErrorInfo
 from .derivation_coordinator import DerivationResult, DerivationSource
-from .derivation_selection import PageSelection
+from .derivation_selection import PageSelection, PageSelectionError
 from .document_manager import DocumentManager
 from .document_session import Lifecycle
+from .error_presentation import error_text
+from .localization import number
 from .page_thumbnails import PageGrid
 from .ui_chrome import COLORS
 
@@ -32,7 +34,7 @@ class DerivationDialog(QDialog):
         self.destinations: dict[str, Path] = {}
         self.selection = PageSelection("split", self.session.page_count)
         self.selection_error = ""
-        self.setWindowTitle("Dividi ed estrai pagine")
+        self.setWindowTitle(self.tr("Split and Extract Pages"))
         self.setWindowModality(Qt.WindowModality.WindowModal)
         self.setObjectName("derivationDialog")
         if parent is not None:
@@ -75,14 +77,14 @@ class DerivationDialog(QDialog):
         notice_layout = QVBoxLayout(self.notice)
         notice_layout.setContentsMargins(10, 7, 10, 7)
         notice_layout.setSpacing(3)
-        self.notice_heading = QLabel("Operazione non riuscita")
+        self.notice_heading = QLabel(self.tr("Operation Failed"))
         self.notice_heading.setObjectName("derivationErrorHeading")
         notice_layout.addWidget(self.notice_heading)
         self.message = QLabel(wordWrap=True, textFormat=Qt.TextFormat.PlainText)
         self.message.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         notice_layout.addWidget(self.message)
         self.details = QPlainTextEdit(readOnly=True)
-        self.details.setAccessibleName("Percorsi di recupero")
+        self.details.setAccessibleName(self.tr("Recovery paths"))
         self.details.setMaximumHeight(78)
         self.details.hide()
         notice_layout.addWidget(self.details)
@@ -93,14 +95,14 @@ class DerivationDialog(QDialog):
         self._build_configuration()
         self._build_destinations()
         self.progress = QProgressBar(textVisible=False)
-        self.progress.setAccessibleName("Avanzamento operazione PDF")
+        self.progress.setAccessibleName(self.tr("PDF operation progress"))
         self.progress.setRange(0, 0)
         self.progress.hide()
         layout.addWidget(self.progress)
         self.buttons = QDialogButtonBox()
-        self.primary = self.buttons.addButton("Continua…", QDialogButtonBox.ButtonRole.AcceptRole)
+        self.primary = self.buttons.addButton(self.tr("Continue…"), QDialogButtonBox.ButtonRole.AcceptRole)
         self.secondary = self.buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
-        self.secondary.setText("Chiudi")
+        self.secondary.setText(self.tr("Close"))
         self.primary.setObjectName("derivationContinue")
         self.primary.clicked.connect(self._next)
         self.buttons.rejected.connect(self.reject)
@@ -123,8 +125,8 @@ class DerivationDialog(QDialog):
         layout = QVBoxLayout(self.config)
         layout.setContentsMargins(0, 0, 0, 0)
         modes = QHBoxLayout()
-        self.split = QRadioButton("Dividi PDF")
-        self.extract = QRadioButton("Estrai pagine")
+        self.split = QRadioButton(self.tr("Split PDF"))
+        self.extract = QRadioButton(self.tr("Extract Pages"))
         self.split.setChecked(True)
         modes.addWidget(self.split)
         modes.addWidget(self.extract)
@@ -146,8 +148,8 @@ class DerivationDialog(QDialog):
         self.field.setObjectName("derivationPageInput")
         self.field_label.setBuddy(self.field)
         self.field.textChanged.connect(self._parse_field)
-        self.all_pages = QPushButton("Seleziona tutte")
-        self.no_pages = QPushButton("Azzera")
+        self.all_pages = QPushButton(self.tr("Select All"))
+        self.no_pages = QPushButton(self.tr("Clear Selection"))
         self.all_pages.clicked.connect(lambda: self._set_extraction(tuple(range(self.session.page_count))))
         self.no_pages.clicked.connect(lambda: self._set_extraction(()))
         for widget in (self.field_label, self.field, self.all_pages, self.no_pages):
@@ -157,13 +159,12 @@ class DerivationDialog(QDialog):
         layout.addWidget(self.summary)
         self.intervals = QListWidget()
         self.intervals.setObjectName("derivationIntervals")
-        self.intervals.setAccessibleName("Intervalli dei PDF risultanti")
+        self.intervals.setAccessibleName(self.tr("Page ranges for the resulting PDFs"))
         self.intervals.setMaximumHeight(82)
         self.intervals.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         layout.addWidget(self.intervals)
         policy_notice = QLabel(
-            "Le pagine e le annotazioni vengono conservate. Alcune informazioni accessorie "
-            "del documento, come metadati, segnalibri e firme digitali, potrebbero non essere mantenute.",
+            self.tr("Pages and annotations are preserved. Other document information, such as metadata, bookmarks and digital signatures, may be omitted."),
             wordWrap=True,
         )
         policy_notice.setObjectName("derivationPolicyNotice")
@@ -179,7 +180,7 @@ class DerivationDialog(QDialog):
         layout.addWidget(self.dest_status)
         self.targets = QListWidget()
         self.targets.setObjectName("derivationTargets")
-        self.targets.setAccessibleName("Nomi dei file di destinazione")
+        self.targets.setAccessibleName(self.tr("Destination file names"))
         self.targets.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         layout.addWidget(self.targets, 1)
         self.stack.addWidget(page)
@@ -190,9 +191,9 @@ class DerivationDialog(QDialog):
 
     def _switch_mode(self) -> None:
         split = self.mode == "split"
-        self.instruction.setText("Indica dopo quali pagine vuoi dividere il documento." if split else
-                                 "Seleziona le pagine da includere nel nuovo PDF.")
-        self.field_label.setText("Dividi dopo" if split else "Pagine")
+        self.instruction.setText(self.tr("Specify the pages after which to split the document.") if split else
+                                 self.tr("Select the pages to include in the new PDF."))
+        self.field_label.setText(self.tr("Split After") if split else self.tr("Pages"))
         self.field.setPlaceholderText("15, 30" if split else "1–5, 8, 12–16")
         self.all_pages.setVisible(not split)
         self.no_pages.setVisible(not split)
@@ -208,16 +209,30 @@ class DerivationDialog(QDialog):
         self.fields[self.mode] = text
         try:
             selection = PageSelection.parse(self.mode, self.session.page_count, text)
-        except ValueError as exc:
+        except PageSelectionError as exc:
             if self.selection.mode != self.mode:
                 self.selection = PageSelection(self.mode, self.session.page_count)
                 self._apply_selection()
-            self.selection_error = str(exc)
+            self.selection_error = self._selection_message(exc)
         else:
             self.selection = selection
             self.selection_error = ""
             self._apply_selection()
         self._update_selection()
+
+    def _selection_message(self, issue: PageSelectionError) -> str:
+        match issue.reason:
+            case "split_syntax":
+                return self.tr("Enter page numbers separated by commas.")
+            case "extract_syntax":
+                return self.tr("Enter page numbers or ranges separated by commas.")
+            case "page_range":
+                return self.tr("Use page numbers from 1 to {limit}.").format(limit=number(issue.limit))
+            case "single_page":
+                return self.tr("This PDF has only one page.")
+            case "duplicate_split":
+                return self.tr("List each split point only once.")
+        return self.tr("Invalid page number.")
 
     def _apply_selection(self) -> None:
         if self.mode == "split":
@@ -269,17 +284,22 @@ class DerivationDialog(QDialog):
             self.summary.setText(self.selection_error)
         elif self.mode == "split":
             count = len(self.selection.indices) + 1
-            self.summary.setText(f"{count} PDF risultanti" if count > 1 else
-                                 ("La divisione richiede almeno due pagine." if self.session.page_count == 1 else
-                                  "Seleziona almeno un punto di divisione."))
+            self.summary.setText(self.tr("Resulting PDFs: {count}", None, count).format(count=number(count)) if count > 1 else
+                                 (self.tr("Splitting requires at least two pages.") if self.session.page_count == 1 else
+                                  self.tr("Select at least one split point.")))
             if count > 1:
-                self.intervals.addItems([f"PDF {i}: " + (f"pagina {first + 1}" if first == last else
-                                                        f"pagine {first + 1}–{last + 1}")
+                self.intervals.addItems([self._range_label(i, first + 1, last + 1)
                                          for i, (first, last) in enumerate(self.selection.ranges, 1)])
         else:
             count = len(self.selection.indices)
-            self.summary.setText("1 pagina selezionata" if count == 1 else f"{count} pagine selezionate")
+            self.summary.setText(self.tr("Selected pages: {count}", None, count).format(count=number(count)))
         self._update_buttons()
+
+    def _range_label(self, index: int, first: int, last: int) -> str:
+        if first == last:
+            return self.tr("PDF {index}: page {page}").format(index=number(index), page=number(first))
+        return self.tr("PDF {index}: pages {first}–{last}").format(
+            index=number(index), first=number(first), last=number(last))
 
     def _update_buttons(self) -> None:
         ready = (self.phase == "configure" and self.choice is None and not self.selection_error
@@ -298,9 +318,10 @@ class DerivationDialog(QDialog):
             self.reject()
             return
         name = Path(self.session.canonical_path).name
-        self.document.setText(f"{name} · {self.session.page_count} pagine")
+        count = self.session.page_count
+        self.document.setText(self.tr("{name} · Pages: {count}", None, count).format(name=name, count=number(count)))
         if self.phase == "configure" and self.session.lifecycle == Lifecycle.FAILED and self.session.error:
-            self._message(self.session.error.message, failed=True)
+            self._message(error_text(self.session.error), failed=True)
         self._update_buttons()
 
     def _choose_destination(self) -> None:
@@ -309,12 +330,13 @@ class DerivationDialog(QDialog):
         original = Path(source.identity.canonical_path)
         previous = self.destinations.get(selection.mode)
         if selection.mode == "split":
-            dialog = QFileDialog(self, "Cartella per i PDF", str(previous or original.parent))
+            dialog = QFileDialog(self, self.tr("Choose a Folder for the PDFs"), str(previous or original.parent))
             dialog.setFileMode(QFileDialog.FileMode.Directory)
             dialog.setOption(QFileDialog.Option.ShowDirsOnly)
         else:
-            path = previous or original.with_name(f"{original.stem}_estratto.pdf")
-            dialog = QFileDialog(self, "Salva PDF estratto", str(path.parent), "PDF (*.pdf)")
+            suggested_name = self.tr("{stem}_extracted.pdf").format(stem=original.stem)
+            path = previous or original.with_name(suggested_name)
+            dialog = QFileDialog(self, self.tr("Save Extracted PDF"), str(path.parent), self.tr("PDF (*.pdf)"))
             dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
             dialog.setFileMode(QFileDialog.FileMode.AnyFile)
             dialog.setDefaultSuffix("pdf")
@@ -334,7 +356,7 @@ class DerivationDialog(QDialog):
 
     def _destination_selected(self, source: DerivationSource, selection: PageSelection, path: str) -> None:
         self.destinations[selection.mode] = Path(path)
-        self._busy("resolving", "Controllo delle destinazioni…")
+        self._busy("resolving", self.tr("Checking destinations…"))
         error = self.manager.derivations.start(
             self.document_id, source, selection, selection.paths(Path(source.identity.canonical_path), Path(path)))
         if error is not None:
@@ -351,13 +373,13 @@ class DerivationDialog(QDialog):
             item = QListWidgetItem(target.canonical_path)
             item.setToolTip(target.canonical_path)
             if target.existing is not None:
-                item.setText(f"{target.canonical_path}  (già esistente)")
+                item.setText(self.tr("{path}  (already exists)").format(path=target.canonical_path))
                 replace = True
             self.targets.addItem(item)
-        self.dest_status.setText("I file indicati come già esistenti verranno sostituiti." if replace else
-                                 "Controlla i nomi dei PDF prima di crearli.")
-        self.primary.setText("Sostituisci e crea PDF" if replace else "Crea PDF")
-        self.secondary.setText("Indietro")
+        self.dest_status.setText(self.tr("Files marked as already existing will be replaced.") if replace else
+                                 self.tr("Check the PDF file names before creating them."))
+        self.primary.setText(self.tr("Replace and Create PDFs") if replace else self.tr("Create PDFs"))
+        self.secondary.setText(self.tr("Back"))
         self.secondary.setDefault(replace)
         self.primary.setDefault(not replace)
         self.progress.hide()
@@ -368,7 +390,7 @@ class DerivationDialog(QDialog):
         self.grid.preview.cancel()
         self.phase = phase
         self.config.setEnabled(False)
-        self.secondary.setText("Annulla")
+        self.secondary.setText(self.tr("Cancel"))
         self.secondary.setEnabled(True)
         self.progress.show()
         self.details.hide()
@@ -387,12 +409,14 @@ class DerivationDialog(QDialog):
             self.phase = "configure"
             self.stack.setCurrentIndex(0)
             self.config.setEnabled(True)
-            self.primary.setText("Continua…")
+            self.primary.setText(self.tr("Continue…"))
             self.primary.setDefault(True)
-            self.secondary.setText("Chiudi")
-            message = result.error.message if result.error else "Nessun PDF risulta creato."
+            self.secondary.setText(self.tr("Close"))
+            message = error_text(result.error) if result.error else self.tr("No PDF was created.")
             cancelled = result.error is not None and result.error.code == "DERIVE_CANCELLED"
-            self._message(message + ("\nPercorsi di recupero" if details else ""), failed=not cancelled)
+            if details:
+                message = self.tr("{message}\nRecovery paths").format(message=message)
+            self._message(message, failed=not cancelled)
         else:
             self.phase = "done"
             self.grid.preview.clear()
@@ -402,12 +426,12 @@ class DerivationDialog(QDialog):
             folders = {Path(path).parent for path in result.paths}
             self.result_folder = next(iter(folders)) if len(folders) == 1 else None
             count = len(result.paths)
-            self.dest_status.setText("È stato creato 1 PDF." if count == 1 else f"Sono stati creati {count} PDF.")
-            self.primary.setText("Apri cartella")
+            self.dest_status.setText(self.tr("PDFs created: {count}.", None, count).format(count=number(count)))
+            self.primary.setText(self.tr("Open Folder"))
             self.primary.setVisible(self.result_folder is not None)
-            self.secondary.setText("Chiudi")
+            self.secondary.setText(self.tr("Close"))
             self.secondary.setDefault(True)
-            self._message("File temporanei da rimuovere" if details else "")
+            self._message(self.tr("Temporary files to remove") if details else "")
         self._update_buttons()
 
     def _message(self, text: str, *, failed: bool = False) -> None:
@@ -419,15 +443,15 @@ class DerivationDialog(QDialog):
         if self.phase == "configure" and self.primary.isEnabled():
             self._choose_destination()
         elif self.phase == "review":
-            self._busy("creating", "Creazione e verifica dei PDF…")
+            self._busy("creating", self.tr("Creating and validating PDFs…"))
             self.manager.derivations.confirm(self.document_id)
         elif self.phase == "done" and self.result_folder is not None:
             if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.result_folder))):
-                self._message("Impossibile aprire la cartella.")
+                self._message(self.tr("Could not open the folder."))
 
     def reject(self) -> None:
         if self.phase == "creating":
-            self._message("Richiesta di annullamento in corso…")
+            self._message(self.tr("Requesting cancellation…"))
             self.secondary.setEnabled(False)
             self.manager.derivations.cancel(self.document_id)
         elif self.phase in ("resolving", "review"):

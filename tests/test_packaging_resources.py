@@ -148,6 +148,11 @@ def test_windows_bundle_includes_the_registered_review_prompt_and_wordmark(monke
     assert (ROOT / "pyproject.toml", Path("pdf_annotator")) in resources
     assert {source.name for source, dest in resources if dest.name == "branding"} == {
         "pdpdf.png", "pdpdf.ico", "pdpdf-wordmark.png"}
+    catalogs = {source for source, dest in resources if dest == Path("pdf_annotator/translations")}
+    assert {catalog.name for catalog in catalogs} == {"pdpdf_it.qm", "pdpdf_en.qm"}
+    assert all(catalog.is_file() for catalog in catalogs)
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "translations/*.qm" in project["tool"]["setuptools"]["package-data"]["pdf_annotator"]
 
 
 def test_windows_bundle_excludes_application_install_metadata(monkeypatch):

@@ -7,7 +7,7 @@ import sys
 import tempfile
 from time import monotonic
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QT_TRANSLATE_NOOP, QTimer
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow
 
 from . import APPLICATION_NAME
@@ -47,12 +47,25 @@ class FoundationWindow(QMainWindow):
 
 def main(argv: list[str] | None = None) -> int:
     mp.freeze_support()
-    parser = argparse.ArgumentParser(prog=APPLICATION_NAME, description=__doc__)
-    parser.add_argument("--smoke", action="store_true", help="Probe bootstrap/shutdown, then exit")
-    parser.add_argument("pdf_paths", nargs="*", metavar="PDF", help="Local PDF files to open")
+    from .app.localization import command_line_catalog, install_localization
+    from .app.preferences import AppPreferences
+
+    preferences = AppPreferences()
+    argv = sys.argv[1:] if argv is None else argv
+    catalog = command_line_catalog(preferences.language) if any(arg.startswith("-") for arg in argv) else None
+
+    def cli_text(source: str) -> str:
+        return (catalog.translate("CommandLine", source) or source) if catalog is not None else source
+
+    parser = argparse.ArgumentParser(prog=APPLICATION_NAME, description=cli_text(
+        QT_TRANSLATE_NOOP("CommandLine", "Desktop PDF annotator.")))
+    parser.add_argument("--smoke", action="store_true", help=cli_text(
+        QT_TRANSLATE_NOOP("CommandLine", "Probe bootstrap/shutdown, then exit")))
+    parser.add_argument("pdf_paths", nargs="*", metavar="PDF", help=cli_text(
+        QT_TRANSLATE_NOOP("CommandLine", "Local PDF files to open")))
     args = parser.parse_args(argv)
     if args.smoke and args.pdf_paths:
-        parser.error("--smoke does not accept PDF paths")
+        parser.error(cli_text(QT_TRANSLATE_NOOP("CommandLine", "--smoke does not accept PDF paths")))
     logger = configure_logging()
     app = QApplication.instance() or QApplication([sys.argv[0]])
     if not args.smoke:
@@ -60,25 +73,26 @@ def main(argv: list[str] | None = None) -> int:
         from .app.canonical_fonts import ensure_canonical_editor_fonts
         from .app.main_window import MainWindow
 
-        try:
-            apply_branding(app)
-            ensure_canonical_editor_fonts()
-        except RuntimeError as error:
-            logger.error("startup resources unavailable: %s", error)
-            from PySide6.QtWidgets import QMessageBox
-            QMessageBox.critical(None, APPLICATION_NAME, str(error))
-            return 2
-        logger.info("%s bootstrap", APPLICATION_NAME)
-        window = MainWindow()
-        window.show()
-        if args.pdf_paths:
-            # Use the ordinary resolver/worker path after the GUI event loop starts.
-            QTimer.singleShot(0, lambda: window.open_paths(args.pdf_paths))
-        result = app.exec()
+        with install_localization(app, preferences.language) as ui_language:
+            try:
+                apply_branding(app)
+                ensure_canonical_editor_fonts()
+            except RuntimeError as error:
+                logger.error("startup resources unavailable: %s", error)
+                from PySide6.QtWidgets import QMessageBox
+                QMessageBox.critical(None, APPLICATION_NAME, str(error))
+                return 2
+            logger.info("%s bootstrap", APPLICATION_NAME)
+            window = MainWindow(preferences=preferences, ui_language=ui_language)
+            window.show()
+            if args.pdf_paths:
+                # Use the ordinary resolver/worker path after the GUI event loop starts.
+                QTimer.singleShot(0, lambda: window.open_paths(args.pdf_paths))
+            result = app.exec()
         logger.info("%s shutdown", APPLICATION_NAME)
         return result
     if getattr(sys, "frozen", False):
-        parser.error("--smoke is a source-only historical probe")
+        parser.error(cli_text(QT_TRANSLATE_NOOP("CommandLine", "--smoke is a source-only historical probe")))
     logger.info("M0 bootstrap")
     from .spikes.fixtures import FixtureSpec
     with tempfile.TemporaryDirectory(prefix="pdf-annotator-m0-") as temporary:

@@ -18,7 +18,9 @@ if TYPE_CHECKING:
 
 
 class DerivativeValidationError(ValueError):
-    pass
+    def __init__(self, message: str, *, reason: str | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 _NAVIGATION = {"/Pages", "/Names", "/Dests", "/Outlines", "/PageLabels"}
@@ -80,7 +82,7 @@ def _reachable(doc: "pymupdf.Document", roots: list, stop: set[int],
         elif isinstance(obj, dict):
             if forbid_signatures and (obj.get("/Type") in ("/Sig", "/DocTimeStamp")
                                       or "/ByteRange" in obj):
-                raise UnsupportedStructure("Una firma digitale è collegata a contenuti o annotazioni da conservare.")
+                raise UnsupportedStructure("Una firma digitale è collegata a contenuti o annotazioni da conservare.", reason="retained_signature")
             pending.extend(obj.values())
     return reached
 
@@ -186,7 +188,7 @@ def _destination_page(doc: "pymupdf.Document", xref: int, obj: dict,
     destination = obj.get("/Dest", "null")
     key = "Dest"
     if obj.get("/AA", "null") != "null" or (action != "null" and destination != "null"):
-        raise UnsupportedStructure("Il PDF contiene azioni di navigazione multiple.")
+        raise UnsupportedStructure("Il PDF contiene azioni di navigazione multiple.", reason="multiple_actions")
     if action != "null":
         if isinstance(action, Ref):
             xref, key = action.number, "D"
@@ -194,14 +196,14 @@ def _destination_page(doc: "pymupdf.Document", xref: int, obj: dict,
         else:
             key = "A/D"
         if not isinstance(action, dict) or "/Next" in action:
-            raise UnsupportedStructure("Il PDF contiene azioni di navigazione concatenate.")
+            raise UnsupportedStructure("Il PDF contiene azioni di navigazione concatenate.", reason="chained_actions")
         if action.get("/S") in _EXTERNAL_ACTIONS:
             return None
         if action.get("/S") != "/GoTo":
-            raise UnsupportedStructure("Il PDF contiene un'azione di navigazione non supportata.")
+            raise UnsupportedStructure("Il PDF contiene un'azione di navigazione non supportata.", reason="unsupported_action")
         destination = action.get("/D")
         if destination in (None, "null"):
-            raise UnsupportedStructure("Un collegamento interno è privo di destinazione.")
+            raise UnsupportedStructure("Un collegamento interno è privo di destinazione.", reason="missing_link_destination")
     if destination == "null":
         return None
     if isinstance(destination, Ref):
@@ -214,7 +216,7 @@ def _destination_page(doc: "pymupdf.Document", xref: int, obj: dict,
         named = names.get(name.removeprefix("/") if kind == "name" else name)
         if named is not None and 0 <= named.get("page", -1) < len(indices):
             return named["page"]
-    raise UnsupportedStructure("Il PDF contiene una destinazione interna non risolta.")
+    raise UnsupportedStructure("Il PDF contiene una destinazione interna non risolta.", reason="unresolved_destination")
 
 
 def _label_rules(doc: "pymupdf.Document", tree: Any) -> dict[int, dict]:
@@ -349,10 +351,10 @@ def _annotations(doc: "pymupdf.Document", pages: dict[int, dict]) -> dict[int, t
         if annotations in ("null", None):
             continue
         if not isinstance(annotations, list):
-            raise UnsupportedStructure("L’elenco delle annotazioni di una pagina non è valido.")
+            raise UnsupportedStructure("L’elenco delle annotazioni di una pagina non è valido.", reason="invalid_annotations")
         for item in annotations:
             if not isinstance(item, Ref) or item.number in owners:
-                raise UnsupportedStructure("Non è possibile attribuire un’annotazione a una sola pagina.")
+                raise UnsupportedStructure("Non è possibile attribuire un’annotazione a una sola pagina.", reason="shared_annotation")
             owners[item.number] = page, _object(doc, item.number)
     return owners
 
@@ -369,7 +371,7 @@ def _adjust_relations(doc: "pymupdf.Document", owners: dict[int, tuple[int, dict
             related = owners.get(relation.number) if isinstance(relation, Ref) else None
             if related is None:
                 if page in keep:
-                    raise UnsupportedStructure("Un’annotazione rimanda a un commento o a un popup non valido.")
+                    raise UnsupportedStructure("Un’annotazione rimanda a un commento o a un popup non valido.", reason="invalid_comment_link")
                 continue
             if (page in keep) == (related[0] in keep):
                 continue
@@ -378,7 +380,7 @@ def _adjust_relations(doc: "pymupdf.Document", owners: dict[int, tuple[int, dict
                          or doc.xref_get_key(xref, "Subj") == ("string", "Motivazione"))
             if not reply or editorial:
                 raise UnsupportedStructure(
-                    "La selezione separerebbe un’annotazione dalla sua correzione, motivazione o finestra associata.")
+                    "La selezione separerebbe un’annotazione dalla sua correzione, motivazione o finestra associata.", reason="split_annotation_group")
             if page in keep:
                 _replace(doc, xref, obj, "/IRT")
                 if "/RT" in obj:
@@ -535,7 +537,7 @@ def _select(doc: "pymupdf.Document", pages: tuple[int, ...], catalog: dict,
         if isinstance(exc, UnsupportedStructure):
             raise
         raise UnsupportedStructure(
-            "Una risorsa, un’annotazione o una struttura di stampa o dei livelli rimanda a oggetti esclusi o non validi.") from exc
+            "Una risorsa, un’annotazione o una struttura di stampa o dei livelli rimanda a oggetti esclusi o non validi.", reason="invalid_references") from exc
 
     page_digest = inspect_pages(doc, pages)
     cancelled()
@@ -568,7 +570,7 @@ def _verify(doc: "pymupdf.Document", proof: SelectionProof) -> None:
                    for index, xref in enumerate(xrefs) if xref in proof.appearances)
             or doc.resolve_names() != proof.names
             or _label_rules(doc, _object(doc, doc.pdf_catalog()).get("/PageLabels")) != proof.labels):
-        raise DerivativeValidationError("Il PDF generato non coincide con le pagine e le annotazioni selezionate.")
+        raise DerivativeValidationError("Il PDF generato non coincide con le pagine e le annotazioni selezionate.", reason="different_pages")
     # Include navigation trees in the final graph scan, rejecting references
     # to excluded objects even if a high-level API ignored the destination.
     semantic_digest(doc, forbidden=proof.forbidden)
@@ -582,7 +584,7 @@ def _verify(doc: "pymupdf.Document", proof: SelectionProof) -> None:
                 raise
         else:
             if obj not in ("", "null"):
-                raise DerivativeValidationError("Il PDF generato contiene ancora dati di una pagina esclusa.")
+                raise DerivativeValidationError("Il PDF generato contiene ancora dati di una pagina esclusa.", reason="excluded_page_data")
 
 
 def write_validated_derivative(snapshot: Path, candidate: Path, pages: tuple[int, ...],
@@ -592,7 +594,7 @@ def write_validated_derivative(snapshot: Path, candidate: Path, pages: tuple[int
     with pymupdf.open(snapshot) as doc:
         if (doc.needs_pass or doc.is_encrypted or (doc.metadata or {}).get("encryption")
                 or _parse(doc.pdf_trailer()).get("/Encrypt", "null") != "null"):
-            raise UnsupportedStructure("Il PDF è cifrato o protetto.")
+            raise UnsupportedStructure("Il PDF è cifrato o protetto.", reason="protected_pdf")
         if verify_snapshot and semantic_digest(doc) != source_digest:
             raise ValueError("Snapshot differs from the live source")
         proof = _select(doc, pages, _object(doc, doc.pdf_catalog()), cancelled)
@@ -605,4 +607,4 @@ def write_validated_derivative(snapshot: Path, candidate: Path, pages: tuple[int
     except DerivativeValidationError:
         raise
     except (ValueError, RuntimeError) as exc:
-        raise DerivativeValidationError("Il PDF generato non si riapre correttamente o contiene riferimenti non validi.") from exc
+        raise DerivativeValidationError("Il PDF generato non si riapre correttamente o contiene riferimenti non validi.", reason="cannot_reopen") from exc

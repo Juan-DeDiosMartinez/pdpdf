@@ -96,6 +96,26 @@ def make_application_pdf(path: Path, *, changed: bool = False) -> None:
         pdf.save(path)
 
 
+LANGUAGE_PASSAGES = (
+    ("Questo libro e interessante.", "Questo libro è interessante."),
+    ("This chapter are short.", "This chapter is short."),
+    ("La guida says to click Savee.", "La guida says to click Save."),
+)
+
+
+def make_language_pdf(path: Path) -> None:
+    import pymupdf
+
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width=400, height=500)
+        for index, (original, _) in enumerate(LANGUAGE_PASSAGES):
+            page.insert_text((40, 85 + 55 * index), original)
+        note = page.add_text_annot((40, 360), "Già presente. Non riscrivere.")
+        note.set_info(title="Revisione IA", subject="Nota di revisione")
+        pdf.embfile_add("private-fixture.txt", b"unrelated attachment")
+        pdf.save(path)
+
+
 def make_multimodal_pdf(path: Path) -> None:
     import pymupdf
 
@@ -311,7 +331,7 @@ def application_pdf_state(path: Path) -> dict:
 
     with pymupdf.open(path) as doc:
         content, annotations, ai_reply_targets = [], [], []
-        keys = ("Subtype", "T", "Contents", "IRT", "RT", "IT", "QuadPoints", "Popup")
+        keys = ("Subtype", "T", "Subj", "Contents", "IRT", "RT", "IT", "QuadPoints", "Popup")
         for page in doc:
             content.append(page.read_contents().hex())
             refs = page.annot_xrefs()
@@ -320,7 +340,7 @@ def application_pdf_state(path: Path) -> dict:
             roots = {f"{xref} 0 R": name for xref, _, name in refs if name}
             annotations.append({name: records[xref] for xref, _, name in refs if name})
             ai_reply_targets.append([roots[record["IRT"]] for record in records.values()
-                                     if record["RT"] == "/R" and record["T"] == "Revisione IA"
+                                     if record["RT"] == "/R" and record["T"] in ("Revisione IA", "pdpdf AI")
                                      and record["IRT"] in roots])
         return {"content": content, "annotations": annotations, "ai_reply_targets": ai_reply_targets}
 
@@ -379,6 +399,8 @@ if __name__ == "__main__":
         verify_m20_input(path, int(sys.argv[3]), int(sys.argv[4]))
     elif sys.argv[1] == "make-application":
         make_application_pdf(path)
+    elif sys.argv[1] == "make-language":
+        make_language_pdf(path)
     elif sys.argv[1] == "make-multimodal":
         make_multimodal_pdf(path)
     elif sys.argv[1] == "verify-repeated-label":

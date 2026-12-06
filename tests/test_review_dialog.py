@@ -47,14 +47,14 @@ class FakeVault:
 
 
 @pytest.fixture
-def window(app, monkeypatch, tmp_path):
+def window(italian_window_options, monkeypatch, tmp_path):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
     def no_network(*args, **kwargs):
         pytest.fail("Unexpected real HTTPS")
 
     monkeypatch.setattr(review_transport, "HTTPSConnection", no_network)
-    instance = MainWindow()
+    instance = MainWindow(**italian_window_options)
     reviews = instance.reviews
     clock = FakeClock()
     reviews.credential_store = FakeVault(DUMMY)
@@ -331,8 +331,10 @@ def test_monitor_rebuilds_unpublished_report_and_resumes_without_api(window, pdf
 
     monkeypatch.setattr(review_store, "write_json", publish)
     dialog = show_dialog(window)
+    dialog.explanation_language.setCurrentIndex(dialog.explanation_language.findData("en"))
     click(dialog.start_button)
     entry = report_for(window, session)
+    assert entry.job.settings.explanation_language == "en"
     directory = entry.job.store.directory
     result, = (directory / "results").glob("*.json")
     initial_result = result.read_bytes()
@@ -341,6 +343,8 @@ def test_monitor_rebuilds_unpublished_report_and_resumes_without_api(window, pdf
     assert not (directory / "report.json").exists()
     assert dialog.resume_button.isVisible() and not dialog.retry_button.isVisible()
     assert "Applicazione non avviata" in dialog.state.text()
+    assert window.preferences.save_language("en")
+    dialog.explanation_language.setCurrentIndex(dialog.explanation_language.findData("it"))
 
     window.reviews.delete_key()
     wait_until(lambda: window.reviews.credential_state == "missing")
@@ -363,6 +367,8 @@ def test_monitor_rebuilds_unpublished_report_and_resumes_without_api(window, pdf
         wait_until(lambda: entry.future is current)
         assert entry.report["application"]["status"] == status
         assert len(transport.calls) == 1 and result.read_bytes() == initial_result
+        assert entry.job.settings.explanation_language == "en"
+        assert "commenti editoriali: inglese." in transport.calls[0][2]["instructions"]
         if status == "deferred":
             assert entry.report["error"] == "persistence_failed" and not session.annotations
             assert dialog.resume_button.isVisible()
@@ -397,7 +403,7 @@ def test_ai_note_is_painted_and_readable_at_page_edge_before_and_after_save(
     assert report_for(window, session).report["application"]["applied"] == 1
     dialog.close()
     note, = (item for item in session.annotation_inventory.values() if item.kind == "sticky_note")
-    assert note.provenance == "app" and note.author == "Revisione IA"
+    assert note.provenance == "app" and note.author == "pdpdf AI"
     assert note.native_name == note.logical_id
     assert session.dirty and session.saved_revision == 0
     sidebar = window.annotation_sidebar
@@ -423,7 +429,7 @@ def test_ai_note_is_painted_and_readable_at_page_edge_before_and_after_save(
         reader = current_view.sticky_note_reader
         assert reader.isVisible() and reader.logical_id == summary.logical_id
         wait_until(lambda: reader.isVisible() and reader.text.toPlainText() == text)
-        assert reader.text.isReadOnly() and reader.author.text() == "Revisione IA"
+        assert reader.text.isReadOnly() and reader.author.text() == "pdpdf AI"
         item = sidebar.list.currentItem()
         assert item.data(Qt.ItemDataRole.UserRole) == summary.logical_id
         assert sidebar.list.itemWidget(item) is not None
@@ -476,6 +482,7 @@ def test_monitor_save_as_tab_switch_partial_retry_and_undo(window, pdf_fixture_c
     window.reviews._transport_factory = lambda _key: transport
     dialog = show_dialog(window)
     dialog.model.setCurrentIndex(dialog.model.findData(SOL_MODEL))
+    dialog.explanation_language.setCurrentIndex(dialog.explanation_language.findData("en"))
     click(dialog.start_button)
     try:
         wait_until(waiting.is_set, timeout=20)
@@ -489,9 +496,20 @@ def test_monitor_save_as_tab_switch_partial_retry_and_undo(window, pdf_fixture_c
         wait_until(lambda: origin.document_generation == 2 and not origin.saving)
         click(window.review_indicator)
         assert dialog.document_id == origin.document_id and dialog.isVisible()
+        wait_until(lambda: not window.reviews.credential_busy)
+        other_transport = MockTransport(lambda *_: success())
+        window.reviews._transport_factory = lambda _key: other_transport
+        assert window.reviews.start(other.document_id, profile=DEFAULT_PROMPT_PROFILE, first=0, last=0,
+                                    context={}, model=SOL_MODEL, explanation_language="it")
+        wait_until(lambda: other.document_id in window.reviews.entries)
+        assert window.reviews.entries[other.document_id].job.settings.explanation_language == "it"
+        assert window.reviews.busy(origin.document_id)
     finally:
         release.set()
+        window.reviews._transport_factory = lambda _key: transport
     entry = report_for(window, origin)
+    assert report_for(window, other).report["status"] == "completed"
+    assert "commenti editoriali: italiano." in other_transport.calls[0][2]["instructions"]
     assert entry.report["status"] == "partial"
     assert "parzialmente" in dialog.state.text() and "Pagine 5–6" in dialog.batches.item(0).text()
     assert origin.dirty and len(origin.annotations) == 1 and not other.annotations
@@ -504,7 +522,7 @@ def test_monitor_save_as_tab_switch_partial_retry_and_undo(window, pdf_fixture_c
     sidebar = window.annotation_sidebar
     sidebar.show()
     root = origin.annotation_inventory[next(iter(origin.annotations))]
-    assert root.author == "Revisione IA"
+    assert root.author == "pdpdf AI"
     sidebar.select_annotation(origin, root.logical_id)
     QTest.keyClick(sidebar.list, Qt.Key.Key_Return)
     assert sidebar.detail.parentWidget().findChild(QLabel, "annotation_author").text() == root.author
@@ -513,6 +531,7 @@ def test_monitor_save_as_tab_switch_partial_retry_and_undo(window, pdf_fixture_c
     window.redo_action.trigger()
     wait_until(lambda: origin.dirty and len(origin.annotations) == 1)
     dialog.model.setCurrentIndex(dialog.model.findData(TERRA_MODEL))
+    dialog.explanation_language.setCurrentIndex(dialog.explanation_language.findData("it"))
     dialog.batches.item(0).setCheckState(Qt.CheckState.Checked)
     assert dialog.retry_button.isEnabled()
     click(dialog.retry_button)
@@ -522,6 +541,9 @@ def test_monitor_save_as_tab_switch_partial_retry_and_undo(window, pdf_fixture_c
     assert entry.report["application"]["applied"] == 1
     assert starts == [0, 4, 4] and len(origin.annotations) == 2 and not other.annotations
     assert {body["model"] for _, _, body in transport.calls} == {SOL_MODEL}
+    assert entry.job.settings.explanation_language == "en"
+    assert len({body["instructions"] for _, _, body in transport.calls}) == 1
+    assert "commenti editoriali: inglese." in transport.calls[0][2]["instructions"]
     assert all(body["reasoning"] == {"effort": "medium"} for _, _, body in transport.calls)
     directory = entry.job.store.directory
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
@@ -535,6 +557,10 @@ def test_monitor_save_as_tab_switch_partial_retry_and_undo(window, pdf_fixture_c
     for folder in ("batches", "results", "attempts"):
         for path in (directory / folder).glob("*.json"):
             assert json.loads(path.read_text(encoding="utf-8"))["batch"]["model"] == SOL_MODEL
+    attempts = [json.loads(path.read_text(encoding="utf-8")) for path in (directory / "attempts").glob("*.json")]
+    retried = [attempt for attempt in attempts if attempt["batch_id"].endswith(":4-5")]
+    assert len(retried) == 2
+    assert len({attempt["effective_prompt_sha256"] for attempt in retried}) == 1
     rates = window.reviews._scheduler._rates
     assert {family for _, family in rates.models} == {SOL_MODEL}
     assert not dialog.retry_button.isVisible()

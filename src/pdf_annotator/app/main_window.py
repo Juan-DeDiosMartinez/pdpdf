@@ -25,8 +25,11 @@ from .review_dialog import ReviewDialog
 from .annotation_sidebar import AnnotationSidebar
 from .canonical_fonts import ensure_canonical_editor_fonts
 from .branding import APPLICATION_NAME, ICON_PATH, WORDMARK_PATH
+from .error_presentation import error_text
+from .localization import AUTO, LANGUAGES, SOURCE_LANGUAGE, UiLanguage, number, presentation_locale, resolve_ui_language
+from .preferences import AppPreferences
 from .typography import interface_font, status_font
-from .ui_chrome import (COLORS, CenteredMenuButton, DocumentTabBar, application_stylesheet,
+from .ui_chrome import (COLORS, CenteredMenuButton, DocumentTabBar, application_stylesheet, color_name,
                         border_swatch_icon, configure_swatch_menu,
                         fill_swatch_icon, highlight_icon, icon, stroke_swatch_icon, text_color_icon)
 from .window_chrome import WindowChrome
@@ -69,7 +72,8 @@ class _FloatingPalette(QFrame):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self) -> None:
+    def __init__(self, *, preferences: AppPreferences | None = None,
+                 ui_language: UiLanguage | None = None) -> None:
         # Qt has platform defaults for menus, tabs and toolbars. Set the
         # application font before creating widgets so they share one family.
         QApplication.setFont(interface_font())
@@ -77,6 +81,8 @@ class MainWindow(QMainWindow):
         # Tests and alternate launchers construct MainWindow directly. Keep the
         # same controlled private-font gate as the normal executable path.
         ensure_canonical_editor_fonts()
+        self.preferences = preferences if preferences is not None else AppPreferences()
+        self.ui_language = ui_language if ui_language is not None else resolve_ui_language(SOURCE_LANGUAGE)
         self.setWindowTitle(APPLICATION_NAME)
         self.setAcceptDrops(True)
         self.setStyleSheet(application_stylesheet())
@@ -125,42 +131,42 @@ class MainWindow(QMainWindow):
         self.derivation_dialog: DerivationDialog | None = None
         self._close_after_save: set[str] = set()
         self._closing_application = False
-        self.open_action = QAction("Apri…", self)
+        self.open_action = QAction(self.tr("Open…"), self)
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
         self.open_action.triggered.connect(self.choose_files)
         self.addAction(self.open_action)
-        self.file_menu = self.chrome_menu_bar.addMenu("File")
+        self.file_menu = self.chrome_menu_bar.addMenu(self.tr("File"))
         self.file_menu.addAction(self.open_action)
-        self.save_action = QAction("Salva", self)
+        self.save_action = QAction(self.tr("Save"), self)
         self.save_action.setShortcut(QKeySequence("Ctrl+S"))
         self.save_action.triggered.connect(lambda: self._save_active(False))
-        self.save_as_action = QAction("Salva con nome…", self)
+        self.save_as_action = QAction(self.tr("Save As…"), self)
         self.save_as_action.setShortcut(QKeySequence("Ctrl+Shift+S"))
         self.save_as_action.triggered.connect(lambda: self._save_active(True))
         self.file_menu.addActions([self.save_action, self.save_as_action])
-        self.derive_action = QAction("Dividi ed estrai pagine…", self)
+        self.derive_action = QAction(self.tr("Split and Extract Pages…"), self)
         self.derive_action.triggered.connect(self._open_derivation)
         self.file_menu.addAction(self.derive_action)
         self.file_menu.addSeparator()
-        self.review_action = QAction("Revisione con IA…", self)
+        self.review_action = QAction(self.tr("AI Review…"), self)
         self.review_action.triggered.connect(lambda: self._open_review(self.manager.active_id))
         self.file_menu.addAction(self.review_action)
-        self.edit_menu = self.chrome_menu_bar.addMenu("Modifica")
-        self.undo_action = QAction("Annulla", self)
+        self.edit_menu = self.chrome_menu_bar.addMenu(self.tr("Edit"))
+        self.undo_action = QAction(self.tr("Undo"), self)
         self.undo_action.setShortcuts([QKeySequence("Ctrl+Z")])
         self.undo_action.triggered.connect(self.manager.undo_active)
-        self.redo_action = QAction("Ripeti", self)
+        self.redo_action = QAction(self.tr("Redo"), self)
         self.redo_action.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
         self.redo_action.triggered.connect(self.manager.redo_active)
         self.addAction(self.undo_action)
         self.addAction(self.redo_action)
         self.edit_menu.addAction(self.undo_action)
         self.edit_menu.addAction(self.redo_action)
-        self.find_action = QAction("Trova", self)
+        self.find_action = QAction(self.tr("Find"), self)
         self.find_action.setShortcut(QKeySequence.StandardKey.Find)
         self.find_action.triggered.connect(self._open_find_bar)
         self.addAction(self.find_action)
-        self.view_menu = self.chrome_menu_bar.addMenu("Visualizza")
+        self.view_menu = self.chrome_menu_bar.addMenu(self.tr("View"))
         for menu in (self.file_menu, self.edit_menu, self.view_menu):
             menu.setObjectName("documentChromePopup")
         # With no document tabs Qt gives QTabBar a zero height and propagates
@@ -187,8 +193,8 @@ class MainWindow(QMainWindow):
         self.manager.session_tick.connect(self._render_tick)
         self.page_count_label = QLabel(self)
         self.review_indicator = QToolButton(self)
-        self.review_indicator.setText("Revisione IA")
-        self.review_indicator.setToolTip("Apri il monitor della revisione IA")
+        self.review_indicator.setText(self.tr("AI Review"))
+        self.review_indicator.setToolTip(self.tr("Open the AI review monitor"))
         self.review_indicator.clicked.connect(lambda: self._open_review(self.reviews.monitor_document()))
         self.statusBar().setFont(status_font(self.font()))
         self.statusBar().addPermanentWidget(self.review_indicator)
@@ -206,11 +212,11 @@ class MainWindow(QMainWindow):
         self.annotation_sidebar.annotation_activated.connect(self._sidebar_annotation_activated)
         self.annotation_sidebar.detail_requested.connect(self._sidebar_detail_requested)
         self.annotation_sidebar.visibilityChanged.connect(self._sidebar_visibility_changed)
-        self.find_bar = QToolBar("Trova", self)
+        self.find_bar = QToolBar(self.tr("Find"), self)
         self.find_bar.setMovable(False)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.find_bar)
         self.search_field = QLineEdit(self.find_bar)
-        self.search_field.setPlaceholderText("Trova nel documento")
+        self.search_field.setPlaceholderText(self.tr("Find in document"))
         self.search_field.setClearButtonEnabled(True)
         self.search_field.setMaximumWidth(300)
         self.search_field.textChanged.connect(self._search_changed)
@@ -218,30 +224,31 @@ class MainWindow(QMainWindow):
         self.find_bar.addWidget(self.search_field)
         self.search_count = QLabel("0 / 0", self.find_bar)
         self.find_bar.addWidget(self.search_count)
-        previous = QPushButton("Precedente", self.find_bar)
+        previous = QPushButton(self.tr("Previous"), self.find_bar)
         previous.clicked.connect(lambda: self._navigate_search(False))
         self.find_bar.addWidget(previous)
-        following = QPushButton("Successivo", self.find_bar)
+        following = QPushButton(self.tr("Next"), self.find_bar)
         following.clicked.connect(lambda: self._navigate_search(True))
         self.find_bar.addWidget(following)
-        close_find = QPushButton("Chiudi", self.find_bar)
+        close_find = QPushButton(self.tr("Close"), self.find_bar)
         close_find.clicked.connect(self._close_find_bar)
         self.find_bar.addWidget(close_find)
         self.find_bar.hide()
-        self.zoom_out_action = QAction("Riduci zoom", self)
+        self.zoom_out_action = QAction(self.tr("Zoom Out"), self)
         self.zoom_out_action.triggered.connect(lambda: self._zoom(False))
-        self.zoom_in_action = QAction("Aumenta zoom", self)
+        self.zoom_in_action = QAction(self.tr("Zoom In"), self)
         self.zoom_in_action.triggered.connect(lambda: self._zoom(True))
         self.view_menu.addSeparator()
         self.layout_group = QActionGroup(self.view_menu)
         self.layout_button = QToolButton(self)
         # Compatibility state holder for callers/tests of the previous control;
         # it is deliberately outside every layout and never visible.
-        self.layout_button.setAccessibleName("Layout pagine")
+        self.layout_button.setAccessibleName(self.tr("Page layout"))
         self.layout_button.hide()
         self.layout_actions: dict[str, QAction] = {}
-        for label, mode in (("Singola", LayoutMode.SINGLE), ("Doppia", LayoutMode.DOUBLE),
-                            ("Doppia con copertina", LayoutMode.DOUBLE_COVER)):
+        for label, mode in ((self.tr("Single Page"), LayoutMode.SINGLE),
+                            (self.tr("Two Pages"), LayoutMode.DOUBLE),
+                            (self.tr("Two Pages with Cover"), LayoutMode.DOUBLE_COVER)):
             action = self.view_menu.addAction(label)
             action.setCheckable(True)
             action.setData(mode.value)
@@ -250,18 +257,20 @@ class MainWindow(QMainWindow):
         self.layout_group.triggered.connect(self._layout_selected)
         self.view_menu.addSeparator()
         self._build_view_zoom_row()
+        self.view_menu.addSeparator()
+        self._build_language_menu()
 
-        self.pen_action = QAction("Penna", self)
+        self.pen_action = QAction(self.tr("Pen"), self)
         self.pen_action.setCheckable(True)
         self.pen_action.toggled.connect(self._pen_toggled)
         self.pen_color_button = QToolButton(self)
-        self.pen_color_button.setAccessibleName("Colore penna")
+        self.pen_color_button.setAccessibleName(self.tr("Pen color"))
         self.pen_color_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         color_menu = QMenu(self.pen_color_button)
         color_group = QActionGroup(color_menu)
         self.pen_color_actions: dict[str, QAction] = {}
         for name, _color in PEN_COLOR_PRESETS:
-            action = QAction(name.capitalize(), color_group)
+            action = QAction(color_name(name), color_group)
             action.setCheckable(True)
             action.setData(name)
             color_group.addAction(action)
@@ -270,56 +279,56 @@ class MainWindow(QMainWindow):
         configure_swatch_menu(color_menu, tuple((name, color, self.pen_color_actions[name])
                                                 for name, color in PEN_COLOR_PRESETS), role="stroke")
         self.pen_color_button.setMenu(color_menu)
-        self.pen_color_button.setText("Colore")
-        self.text_box_action = QAction("Testo", self)
+        self.pen_color_button.setText(self.tr("Color"))
+        self.text_box_action = QAction(self.tr("Text"), self)
         self.text_box_action.setCheckable(True)
         self.text_box_action.toggled.connect(self._text_box_toggled)
-        self.callout_action = QAction("Callout", self)
+        self.callout_action = QAction(self.tr("Callout"), self)
         self.callout_action.setCheckable(True)
         self.callout_action.toggled.connect(self._callout_toggled)
-        self.delete_text_action = QAction("Elimina testo", self)
+        self.delete_text_action = QAction(self.tr("Delete Text"), self)
         self.delete_text_action.setCheckable(True)
         self.delete_text_action.toggled.connect(self._delete_text_toggled)
-        self.insert_text_action = QAction("Inserisci testo", self)
+        self.insert_text_action = QAction(self.tr("Insert Text"), self)
         self.insert_text_action.setCheckable(True)
         self.insert_text_action.toggled.connect(self._insert_text_toggled)
-        self.replace_text_action = QAction("Sostituisci testo", self)
+        self.replace_text_action = QAction(self.tr("Replace Text"), self)
         self.replace_text_action.setCheckable(True)
         self.replace_text_action.toggled.connect(self._replace_text_toggled)
         self.text_fill_button = QToolButton(self)
-        self.text_fill_button.setAccessibleName("Riempimento riquadro testo")
+        self.text_fill_button.setAccessibleName(self.tr("Text box fill"))
         self.text_fill_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         fill_menu, fill_group = QMenu(self.text_fill_button), QActionGroup(self.text_fill_button)
         self.text_fill_actions: dict[str, QAction] = {}
         for name, _color in TEXT_BOX_FILL_PRESETS:
-            action = QAction(name.replace("-", " ").capitalize(), fill_group)
+            action = QAction(color_name(name), fill_group)
             action.setCheckable(True); action.setData(name); fill_group.addAction(action)
             self.text_fill_actions[name] = action
         fill_group.triggered.connect(self._text_fill_selected)
         configure_swatch_menu(fill_menu, tuple((name, color, self.text_fill_actions[name])
                                                for name, color in TEXT_BOX_FILL_PRESETS), role="fill")
-        self.text_fill_button.setMenu(fill_menu); self.text_fill_button.setText("Riemp.")
+        self.text_fill_button.setMenu(fill_menu); self.text_fill_button.setText(self.tr("Fill"))
         self.text_border_button = QToolButton(self)
-        self.text_border_button.setAccessibleName("Bordo riquadro testo")
+        self.text_border_button.setAccessibleName(self.tr("Text box border"))
         self.text_border_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         border_menu, border_group = QMenu(self.text_border_button), QActionGroup(self.text_border_button)
         self.text_border_actions: dict[str, QAction] = {}
         for name, _color in TEXT_BOX_BORDER_PRESETS:
-            action = QAction(name.capitalize(), border_group)
+            action = QAction(color_name(name), border_group)
             action.setCheckable(True); action.setData(name); border_group.addAction(action)
             self.text_border_actions[name] = action
         border_group.triggered.connect(self._text_border_selected)
         configure_swatch_menu(border_menu, tuple((name, color, self.text_border_actions[name])
                                                  for name, color in TEXT_BOX_BORDER_PRESETS), role="border")
-        self.text_border_button.setMenu(border_menu); self.text_border_button.setText("Bordo")
+        self.text_border_button.setMenu(border_menu); self.text_border_button.setText(self.tr("Border"))
         self.text_color_button = QToolButton(self)
-        self.text_color_button.setAccessibleName("Colore testo riquadro")
+        self.text_color_button.setAccessibleName(self.tr("Text box text color"))
         self.text_color_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         text_color_menu = QMenu(self.text_color_button)
         text_color_group = QActionGroup(self.text_color_button)
         self.text_color_actions: dict[str, QAction] = {}
         for name, _color in PEN_COLOR_PRESETS:
-            action = QAction(name.capitalize(), text_color_group)
+            action = QAction(color_name(name), text_color_group)
             action.setCheckable(True)
             action.setData(name)
             text_color_group.addAction(action)
@@ -331,9 +340,9 @@ class MainWindow(QMainWindow):
         self.text_color_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.text_color_button.setIcon(text_color_icon(dict(PEN_COLOR_PRESETS)["black"]))
         self.text_color_button.setIconSize(QSize(20, 20))
-        self.text_color_button.setText("Testo")
+        self.text_color_button.setText(self.tr("Text"))
         self.text_font_button = QToolButton(self)
-        self.text_font_button.setAccessibleName("Font riquadro testo")
+        self.text_font_button.setAccessibleName(self.tr("Text box font"))
         self.text_font_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         font_menu = QMenu(self.text_font_button)
         font_group = QActionGroup(font_menu)
@@ -346,16 +355,17 @@ class MainWindow(QMainWindow):
             self.text_font_actions[family] = action
         font_group.triggered.connect(self._text_font_selected)
         self.text_font_button.setMenu(font_menu)
-        self.text_font_button.setText("Font")
+        self.text_font_button.setText(self.tr("Font"))
         self.text_size_spin = QSpinBox(self)
-        self.text_size_spin.setAccessibleName("Dimensione testo riquadro in punti")
+        self.text_size_spin.setAccessibleName(self.tr("Text box font size in points"))
         self.text_size_spin.setRange(6, 72)
-        self.text_size_spin.setSuffix(" pt")
+        self.text_size_spin.setLocale(self.ui_language.locale)
+        self.text_size_spin.setSuffix(self.tr(" pt"))
         self.text_size_spin.valueChanged.connect(self._text_size_selected)
-        self.text_bold_action = QAction("Grassetto", self)
+        self.text_bold_action = QAction(self.tr("Bold"), self)
         self.text_bold_action.setCheckable(True)
         self.text_bold_action.triggered.connect(self._text_bold_toggled)
-        self.text_italic_action = QAction("Corsivo", self)
+        self.text_italic_action = QAction(self.tr("Italic"), self)
         self.text_italic_action.setCheckable(True)
         self.text_italic_action.triggered.connect(self._text_italic_toggled)
         self._text_format_controls = tuple(control for control in (
@@ -366,7 +376,7 @@ class MainWindow(QMainWindow):
         self._text_format_menus = (text_color_menu, font_menu)
         for menu in self._text_format_menus:
             menu.aboutToShow.connect(self._preserve_text_box_formatting_selection)
-        self.highlight_action = QAction("Evidenzia", self)
+        self.highlight_action = QAction(self.tr("Highlight"), self)
         self.highlight_action.triggered.connect(self._highlight)
         self.highlight_action.setShortcut("Ctrl+H")
         self.addAction(self.highlight_action)
@@ -382,6 +392,35 @@ class MainWindow(QMainWindow):
         self.welcome = WelcomePanel(self.tabs, self.chrome_menu_bar.height(), self.open_action)
         self.welcome.show()
 
+    def _build_language_menu(self) -> None:
+        self.language_menu = self.view_menu.addMenu(self.tr("Language"))
+        group = QActionGroup(self.language_menu)
+        choices = {AUTO: self.tr("Automatic")}
+        choices.update((code, language.name) for code, language in LANGUAGES.items())
+        self._language_actions: dict[str, QAction] = {}
+        for code, label in choices.items():
+            action = self.language_menu.addAction(label)
+            action.setCheckable(True)
+            action.setData(code)
+            group.addAction(action)
+            self._language_actions[code] = action
+        self._language_actions[self.preferences.language].setChecked(True)
+        group.triggered.connect(self._select_language)
+        self.language_menu.addSeparator()
+        language = LANGUAGES[self.ui_language.code].name
+        current = self.language_menu.addAction(self.tr("Current language: {language}").format(language=language))
+        current.setEnabled(False)
+
+    def _select_language(self, action: QAction) -> None:
+        choice = action.data()
+        if choice == self.preferences.language:
+            return
+        if not self.preferences.save_language(choice):
+            self._language_actions[self.preferences.language].setChecked(True)
+            self.statusBar().showMessage(self.tr("Could not save the language preference."), 8000)
+            return
+        self.statusBar().showMessage(self.tr("The language preference takes effect the next time you start pdpdf."), 8000)
+
     def _build_view_zoom_row(self) -> None:
         """Embed the existing zoom actions in Visualizza without new state."""
         host = QWidget(self.view_menu)
@@ -394,9 +433,10 @@ class MainWindow(QMainWindow):
         self.view_zoom_out_button.setDefaultAction(self.zoom_out_action)
         self.view_zoom_out_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.view_zoom_out_button.setText("−")
-        self.view_zoom_out_button.setToolTip("Riduci zoom")
+        self.view_zoom_out_button.setToolTip(self.zoom_out_action.text())
+        self.view_zoom_out_button.setAccessibleName(self.zoom_out_action.text())
         self.view_zoom_out_button.setFixedSize(24, 24)
-        self.zoom_label = QLabel("100%", host)
+        self.zoom_label = QLabel(self._zoom_percent(1.0), host)
         self.zoom_label.setObjectName("viewZoomLabel")
         self.zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.view_zoom_in_button = QToolButton(host)
@@ -404,13 +444,18 @@ class MainWindow(QMainWindow):
         self.view_zoom_in_button.setDefaultAction(self.zoom_in_action)
         self.view_zoom_in_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.view_zoom_in_button.setText("+")
-        self.view_zoom_in_button.setToolTip("Aumenta zoom")
+        self.view_zoom_in_button.setToolTip(self.zoom_in_action.text())
+        self.view_zoom_in_button.setAccessibleName(self.zoom_in_action.text())
         self.view_zoom_in_button.setFixedSize(24, 24)
         for control in (self.view_zoom_out_button, self.zoom_label, self.view_zoom_in_button):
             layout.addWidget(control)
         self.view_zoom_action = QWidgetAction(self.view_menu)
         self.view_zoom_action.setDefaultWidget(host)
         self.view_menu.addAction(self.view_zoom_action)
+
+    def _zoom_percent(self, zoom: float) -> str:
+        return self.tr("{value}{percent}").format(
+            value=number(round(zoom * 100)), percent=presentation_locale().percent())
 
     def _build_contextual_annotation_ui(self) -> None:
         """Build M17A.1's lightweight GUI-only contextual controls.
@@ -430,12 +475,12 @@ class MainWindow(QMainWindow):
         drag_handle.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         palette_layout.addWidget(drag_handle, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.palette_pen_button = self._compact_action_button(
-            self.pen_action, self.annotation_palette, "pen", "Penna", "paletteToolButton", 38)
+            self.pen_action, self.annotation_palette, "pen", self.tr("Pen"), "paletteToolButton", 38)
         self.palette_text_box_button = self._compact_action_button(
-            self.text_box_action, self.annotation_palette, "textbox", "Riquadro testo",
+            self.text_box_action, self.annotation_palette, "textbox", self.tr("Text Box"),
             "paletteToolButton", 38)
         self.palette_callout_button = self._compact_action_button(
-            self.callout_action, self.annotation_palette, "callout", "Callout", "paletteToolButton", 38)
+            self.callout_action, self.annotation_palette, "callout", self.tr("Callout"), "paletteToolButton", 38)
         for button in (self.palette_pen_button, self.palette_text_box_button,
                        self.palette_callout_button):
             palette_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignHCenter)
@@ -452,22 +497,24 @@ class MainWindow(QMainWindow):
         property_layout.setSpacing(4)
         self.context_property_label = QLabel(self.creation_properties)
         self.context_property_label.hide()
-        self.context_pen_color_button = self._menu_button("Colore", self.pen_color_button.menu(),
+        self.context_pen_color_button = self._menu_button(self.tr("Color"), self.pen_color_button.menu(),
                                                            self.creation_properties)
-        self.context_text_fill_button = self._menu_button("Riemp.", self.text_fill_button.menu(),
+        self.context_text_fill_button = self._menu_button(self.tr("Fill"), self.text_fill_button.menu(),
                                                            self.creation_properties)
-        self.context_text_border_button = self._menu_button("Bordo", self.text_border_button.menu(),
+        self.context_text_border_button = self._menu_button(self.tr("Border"), self.text_border_button.menu(),
                                                              self.creation_properties)
-        self.context_text_color_button = self._menu_button("Testo", self.text_color_button.menu(),
+        self.context_text_color_button = self._menu_button(self.tr("Text"), self.text_color_button.menu(),
                                                             self.creation_properties)
-        self.context_text_font_button = self._menu_button("Font", self.text_font_button.menu(),
+        self.context_text_font_button = self._menu_button(self.tr("Font"), self.text_font_button.menu(),
                                                            self.creation_properties)
         self.context_text_font_button.setObjectName("contextFontFamily")
         self.context_text_font_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.context_text_size_spin = QSpinBox(self.creation_properties)
         self.context_text_size_spin.setObjectName("contextFontSize")
+        self.context_text_size_spin.setAccessibleName(self.tr("Text box font size in points"))
         self.context_text_size_spin.setRange(6, 72)
-        self.context_text_size_spin.setSuffix(" pt")
+        self.context_text_size_spin.setLocale(self.ui_language.locale)
+        self.context_text_size_spin.setSuffix(self.tr(" pt"))
         self.context_text_size_spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
         self.context_text_size_spin.setFixedWidth(46)
         self.context_text_size_spin.setFixedHeight(32)
@@ -477,8 +524,8 @@ class MainWindow(QMainWindow):
         self.context_size_down_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.context_size_down_button.setIcon(icon("chevron-down"))
         self.context_size_down_button.setIconSize(QSize(16, 16))
-        self.context_size_down_button.setToolTip("Riduci dimensione testo")
-        self.context_size_down_button.setAccessibleName("Riduci dimensione testo")
+        self.context_size_down_button.setToolTip(self.tr("Decrease font size"))
+        self.context_size_down_button.setAccessibleName(self.tr("Decrease font size"))
         self.context_size_down_button.setFixedWidth(25)
         self.context_size_down_button.setFixedHeight(23)
         self.context_size_down_button.clicked.connect(lambda: self.context_text_size_spin.stepBy(-1))
@@ -487,14 +534,14 @@ class MainWindow(QMainWindow):
         self.context_size_up_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.context_size_up_button.setIcon(icon("chevron-up"))
         self.context_size_up_button.setIconSize(QSize(16, 16))
-        self.context_size_up_button.setToolTip("Aumenta dimensione testo")
-        self.context_size_up_button.setAccessibleName("Aumenta dimensione testo")
+        self.context_size_up_button.setToolTip(self.tr("Increase font size"))
+        self.context_size_up_button.setAccessibleName(self.tr("Increase font size"))
         self.context_size_up_button.setFixedWidth(25)
         self.context_size_up_button.setFixedHeight(23)
         self.context_size_up_button.clicked.connect(lambda: self.context_text_size_spin.stepBy(1))
-        self.context_bold_button = self._action_button("Grassetto", self.text_bold_action,
+        self.context_bold_button = self._action_button(self.tr("Bold"), self.text_bold_action,
                                                         self.creation_properties)
-        self.context_italic_button = self._action_button("Corsivo", self.text_italic_action,
+        self.context_italic_button = self._action_button(self.tr("Italic"), self.text_italic_action,
                                                           self.creation_properties)
         self._context_text_controls = (self.context_text_fill_button, self.context_text_border_button,
                                        self.context_text_color_button, self.context_bold_button,
@@ -532,14 +579,15 @@ class MainWindow(QMainWindow):
         pdf_layout.setContentsMargins(6, 4, 6, 4)
         pdf_layout.setSpacing(4)
         self.context_highlight_button = self._compact_action_button(
-            self.highlight_action, self.pdf_text_bar, "highlight", "Evidenzia", "contextIconButton", 32,
+            self.highlight_action, self.pdf_text_bar, "highlight", self.tr("Highlight"), "contextIconButton", 32,
             button_type=CenteredMenuButton)
         pdf_layout.addWidget(self.context_highlight_button)
         self.highlight_color_menu = QMenu(self.context_highlight_button)
         self.highlight_color_menu.setStyleSheet("QMenu { padding: 2px; min-width: 0px; }")
         self.highlight_color_actions = {}
         for name, color in HIGHLIGHT_COLOR_PRESETS:
-            action = QAction(fill_swatch_icon(color), name, self.highlight_color_menu)
+            label = color_name(name)
+            action = QAction(fill_swatch_icon(color), label, self.highlight_color_menu)
             action.setCheckable(True)
             action.triggered.connect(lambda checked=False, preset=name: self._choose_highlight_color(preset))
             self.highlight_color_actions[name] = action
@@ -549,8 +597,8 @@ class MainWindow(QMainWindow):
             swatch.setObjectName("colorControl")
             swatch.setFixedSize(34, 34)
             swatch.setIconSize(QSize(20, 20))
-            swatch.setToolTip(name)
-            swatch.setAccessibleName(name)
+            swatch.setToolTip(label)
+            swatch.setAccessibleName(label)
             swatch.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             action.triggered.connect(self.highlight_color_menu.hide)
             row = QWidgetAction(self.highlight_color_menu)
@@ -560,14 +608,15 @@ class MainWindow(QMainWindow):
         self.context_highlight_button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self.context_highlight_button.setFixedWidth(46)
         self.context_highlight_button.setStyleSheet("max-width: 46px; min-width: 46px;")
-        self.context_highlight_button.setAccessibleName("Evidenzia; freccia per scegliere il colore")
+        self.context_highlight_button.setAccessibleName(self.tr("Highlight. Use the arrow to choose a color."))
         self.context_delete_button = QToolButton(self.pdf_text_bar)
         self.context_delete_button.setObjectName("contextIconButton")
         self.context_delete_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.context_delete_button.setIcon(icon("delete", size=24))
         self.context_delete_button.setIconSize(QSize(24, 24))
-        self.context_delete_button.setToolTip("Elimina testo")
-        self.context_delete_button.setText("Elimina testo")
+        self.context_delete_button.setToolTip(self.tr("Delete Text"))
+        self.context_delete_button.setText(self.tr("Delete Text"))
+        self.context_delete_button.setAccessibleName(self.tr("Delete Text"))
         self.context_delete_button.setFixedSize(32, 32)
         self.context_delete_button.clicked.connect(self._delete_from_context)
         self.context_replace_button = QToolButton(self.pdf_text_bar)
@@ -575,8 +624,9 @@ class MainWindow(QMainWindow):
         self.context_replace_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.context_replace_button.setIcon(icon("replace", size=24))
         self.context_replace_button.setIconSize(QSize(24, 24))
-        self.context_replace_button.setToolTip("Sostituisci testo")
-        self.context_replace_button.setText("Sostituisci testo")
+        self.context_replace_button.setToolTip(self.tr("Replace Text"))
+        self.context_replace_button.setText(self.tr("Replace Text"))
+        self.context_replace_button.setAccessibleName(self.tr("Replace Text"))
         self.context_replace_button.setFixedSize(32, 32)
         self.context_replace_button.clicked.connect(self._replace_from_context)
         for widget in (self.context_delete_button,
@@ -695,8 +745,9 @@ class MainWindow(QMainWindow):
         state = view.session.ui.search
         known = len(state.results)
         current = state.current_result + 1 if state.current_result is not None else 0
-        total = str(known) if state.complete else f"{known}+"
-        self.search_count.setText(f"{current} / {total}")
+        pattern = (self.tr("{current} / {total}") if state.complete else
+                   self.tr("{current} / {total}+"))
+        self.search_count.setText(pattern.format(current=number(current), total=number(known)))
 
     def _preserve_text_box_formatting_selection(self) -> None:
         view = self._widgets.get(self.manager.active_id)
@@ -811,7 +862,7 @@ class MainWindow(QMainWindow):
         self.redo_action.setEnabled(enabled and view.session.can_redo)
         self.zoom_in_action.setEnabled(enabled and view.session.ui.zoom < 8.0)
         self.zoom_out_action.setEnabled(enabled and view.session.ui.zoom > .25)
-        self.zoom_label.setText(f"{view.session.ui.zoom:.0%}" if enabled else "—")
+        self.zoom_label.setText(self._zoom_percent(view.session.ui.zoom) if enabled else "—")
         self.layout_button.setEnabled(enabled)
         mode = view.session.ui.layout if enabled else LayoutMode.SINGLE.value
         self.layout_actions[mode].setChecked(True)
@@ -913,7 +964,7 @@ class MainWindow(QMainWindow):
                 matched |= checked
             self.context_highlight_button.setIcon(highlight_icon(color))
             self.context_highlight_button.setToolTip(
-                "Evidenzia — colore personalizzato" if editing_highlight and not matched else "Evidenzia — scegli colore dalla freccia")
+                self.tr("Highlight with a custom color") if editing_highlight and not matched else self.tr("Highlight. Choose a color using the arrow."))
             if editing_highlight:
                 page, rect = selected_highlight[1]
                 self._place_context_bar(self.pdf_text_bar, self._canonical_to_tabs(view, page, rect.x0, rect.y0))
@@ -921,16 +972,16 @@ class MainWindow(QMainWindow):
                 self._place_for_pdf_target(self.pdf_text_bar, view, pdf_target)
 
         if text_run_selected:
-            self._show_properties("Formato testo", text_only=True, anchor=self._editor_anchor(view))
+            self._show_properties(self.tr("Text Formatting"), text_only=True, anchor=self._editor_anchor(view))
         elif editor is not None:
             # Editing is distinct from object selection. With no selected run
             # there is intentionally no competing object/PDF-text bar.
             self.creation_properties.hide()
         elif creation_tool == "pen":
-            self._show_properties("Penna", pen_only=True, anchor=self.annotation_palette.pos(),
+            self._show_properties(self.tr("Pen"), pen_only=True, anchor=self.annotation_palette.pos(),
                                   attached=True)
         elif creation_tool == "text":
-            self._show_properties("Nuovo testo", anchor=self.annotation_palette.pos(), attached=True)
+            self._show_properties(self.tr("New Text"), anchor=self.annotation_palette.pos(), attached=True)
         elif object_context is not None:
             label, anchor = object_context
             self._show_properties(label, anchor=anchor)
@@ -990,20 +1041,27 @@ class MainWindow(QMainWindow):
         border = dict(TEXT_BOX_BORDER_PRESETS)[view.session.ui.text_box_border]
         text = dict(PEN_COLOR_PRESETS)[view.session.ui.text_box_text_color]
         self.context_pen_color_button.setIcon(stroke_swatch_icon(pen))
-        self.context_pen_color_button.setToolTip("Colore penna")
+        self.context_pen_color_button.setToolTip(self.tr("Pen color"))
+        self.context_pen_color_button.setAccessibleName(self.context_pen_color_button.toolTip())
         self.context_text_fill_button.setIcon(fill_swatch_icon(fill))
-        self.context_text_fill_button.setToolTip("Riempimento")
+        self.context_text_fill_button.setToolTip(self.tr("Fill color"))
+        self.context_text_fill_button.setAccessibleName(self.context_text_fill_button.toolTip())
         self.context_text_border_button.setIcon(border_swatch_icon(border))
-        self.context_text_border_button.setToolTip("Bordo")
+        self.context_text_border_button.setToolTip(self.tr("Border"))
+        self.context_text_border_button.setAccessibleName(self.context_text_border_button.toolTip())
         self.context_text_color_button.setIcon(text_color_icon(text))
-        self.context_text_color_button.setToolTip("Colore testo")
+        self.context_text_color_button.setToolTip(self.tr("Text color"))
+        self.context_text_color_button.setAccessibleName(self.context_text_color_button.toolTip())
         self.text_color_button.setIcon(text_color_icon(text))
-        self.context_bold_button.setText("B")
-        self.context_bold_button.setToolTip("Grassetto")
-        self.context_italic_button.setText("I")
-        self.context_italic_button.setToolTip("Corsivo")
+        self.context_bold_button.setText(self.tr("B"))
+        self.context_bold_button.setToolTip(self.tr("Bold"))
+        self.context_bold_button.setAccessibleName(self.tr("Bold"))
+        self.context_italic_button.setText(self.tr("I"))
+        self.context_italic_button.setToolTip(self.tr("Italic"))
+        self.context_italic_button.setAccessibleName(self.tr("Italic"))
         self.context_text_font_button.setText(view.session.ui.text_box_font_family)
-        self.context_text_font_button.setToolTip("Famiglia carattere")
+        self.context_text_font_button.setToolTip(self.tr("Font family"))
+        self.context_text_font_button.setAccessibleName(self.context_text_font_button.toolTip())
         with QSignalBlocker(self.context_text_size_spin):
             self.context_text_size_spin.setValue(round(view.session.ui.text_box_font_size))
 
@@ -1033,7 +1091,7 @@ class MainWindow(QMainWindow):
         if annotation_id is not None:
             model = view.session.annotations.get(annotation_id)
             if model is not None:
-                return "Proprietà oggetto", self._model_anchor(view, model.target)
+                return self.tr("Object Properties"), self._model_anchor(view, model.target)
         # Existing external profiles may permit move/resize or opening the
         # existing text editor, but there is no standalone external-style
         # command. Do not present style controls that would silently do nothing
@@ -1104,11 +1162,11 @@ class MainWindow(QMainWindow):
         if self.file_dialog is not None:
             self.file_dialog.raise_()
             return
-        dialog = QFileDialog(self, "Apri PDF")
+        dialog = QFileDialog(self, self.tr("Open PDF"))
         # Keep the native picker and use open(), not a blocking static/exec call,
         # so Qt timers and document IPC continue while Windows owns its styling.
         dialog.setFileMode(QFileDialog.FileMode.ExistingFiles)
-        dialog.setNameFilter("PDF (*.pdf)")
+        dialog.setNameFilter(self.tr("PDF (*.pdf)"))
         dialog.filesSelected.connect(self.open_paths)
         dialog.finished.connect(self._dialog_finished)
         self.file_dialog = dialog
@@ -1122,13 +1180,13 @@ class MainWindow(QMainWindow):
                 and document_id not in self.reviews.entries):
             return
         if self.review_dialog is None:
-            self.review_dialog = ReviewDialog(self.reviews, self)
+            self.review_dialog = ReviewDialog(self.reviews, self, interface_language=self.ui_language.code)
         self.review_dialog.show_document(document_id)
 
     def _update_review_indicator(self) -> None:
         document_id = self.reviews.monitor_document()
         self.review_indicator.setVisible(document_id is not None)
-        self.review_indicator.setText("Revisione IA in corso…" if self.reviews.busy(document_id) else "Revisione IA")
+        self.review_indicator.setText(self.tr("AI review in progress…") if self.reviews.busy(document_id) else self.tr("AI Review"))
 
     def _open_derivation(self) -> None:
         if self.derivation_dialog is not None:
@@ -1164,7 +1222,7 @@ class MainWindow(QMainWindow):
         document_id = view.session.document_id
         if view._text_editor is not None:
             view._text_editor.retain_next_focus_loss()
-        dialog = QFileDialog(self, "Salva PDF con nome", view.session.canonical_path, "PDF (*.pdf)")
+        dialog = QFileDialog(self, self.tr("Save PDF As"), view.session.canonical_path, self.tr("PDF (*.pdf)"))
         dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
         dialog.setFileMode(QFileDialog.FileMode.AnyFile)
         dialog.setDefaultSuffix("pdf")
@@ -1196,7 +1254,7 @@ class MainWindow(QMainWindow):
         self._update_zoom_controls()
 
     def _confirm_overwrite(self, document_id: str, path: str) -> None:
-        dialog = warning_dialog("Sovrascrivi PDF", f"Sostituire il file esistente?\n{path}",
+        dialog = warning_dialog(self.tr("Overwrite PDF"), self.tr("Replace the existing file?\n{path}").format(path=path),
                                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel, self)
         dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
         dialog.finished.connect(lambda result: self.manager.saves.confirm_overwrite(
@@ -1211,7 +1269,7 @@ class MainWindow(QMainWindow):
 
     def _save_finished(self, document_id: str, success: bool) -> None:
         if success:
-            self.statusBar().showMessage("PDF salvato.", 5000)
+            self.statusBar().showMessage(self.tr("PDF saved."), 5000)
         close_requested = document_id in self._close_after_save
         self._close_after_save.discard(document_id)
         if close_requested and success:
@@ -1285,6 +1343,7 @@ class MainWindow(QMainWindow):
                 lambda logical_id, key=document_id: self.manager.request_annotation_detail(key, logical_id))
             widget.text_error.connect(lambda error, key=document_id:
                                       self._show_error(key, error))
+            widget.status_text.connect(self.statusBar().showMessage)
             with QSignalBlocker(self.tabs):
                 self.tabs.addTab(widget, "")
             self.welcome.hide()
@@ -1297,7 +1356,7 @@ class MainWindow(QMainWindow):
         self.tabs.setTabText(index, name + (" *" if session.dirty else ""))
         self.tabs.setTabToolTip(index, name)
         if session.lifecycle == Lifecycle.FAILED:
-            widget.show_failure(session.error.message)
+            widget.show_failure(error_text(session.error))
         self._activate_tab(self.manager.active_id)
 
     def _inventory_changed(self, document_id: str) -> None:
@@ -1404,7 +1463,8 @@ class MainWindow(QMainWindow):
                 widget.set_active(True)
             self.annotation_sidebar.set_session(widget.session)
             if widget.session.lifecycle == Lifecycle.READY:
-                self.page_count_label.setText(f"{widget.session.page_count} pagine")
+                count = widget.session.page_count
+                self.page_count_label.setText(self.tr("Pages: {count}", None, count).format(count=number(count)))
         else:
             self.annotation_sidebar.set_session(None)
         if self.find_bar.isVisible():
@@ -1436,7 +1496,7 @@ class MainWindow(QMainWindow):
             if session is None:
                 return
             if session.saving:
-                self.statusBar().showMessage("Attendi la fine del salvataggio prima di chiudere.")
+                self.statusBar().showMessage(self.tr("Wait for the save to finish before closing."))
                 return
             self._resolve_close(document_id)
 
@@ -1464,31 +1524,31 @@ class MainWindow(QMainWindow):
         return False
 
     def _close_choice(self, session) -> QMessageBox.StandardButton:
-        dialog = warning_dialog("Modifiche non salvate",
-                                f"Salvare le modifiche a {Path(session.canonical_path).name}?",
+        dialog = warning_dialog(self.tr("Unsaved Changes"),
+                                self.tr("Save changes to {name}?").format(name=Path(session.canonical_path).name),
                                 QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
                                 | QMessageBox.StandardButton.Cancel, self)
         dialog.setDefaultButton(QMessageBox.StandardButton.Save)
         return dialog.exec()
 
     def _confirm_review_close(self, session) -> bool:
-        dialog = warning_dialog("Revisione in corso",
-                                "Chiudere il PDF interromperà la revisione di "
-                                f"{Path(session.canonical_path).name}. I risultati già acquisiti resteranno nell’archivio.",
+        dialog = warning_dialog(self.tr("Review in Progress"),
+                                self.tr("Closing the PDF will stop the review of {name}. Results already collected will stay in the archive.")
+                                .format(name=Path(session.canonical_path).name),
                                 QMessageBox.StandardButton.Close | QMessageBox.StandardButton.Cancel, self)
         dialog.setTextFormat(Qt.TextFormat.PlainText)
         dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
         return dialog.exec() == QMessageBox.StandardButton.Close
 
     def _show_error(self, document_id: str, error: ErrorInfo) -> None:
-        self.statusBar().showMessage(error.message)
+        self.statusBar().showMessage(error_text(error))
 
     def _annotation_result(self, result) -> None:
         widget = self._widgets.get(result.document_id)
         if widget is not None:
             widget.handle_annotation_result(result)
         if not result.success and result.error is not None:
-            self.statusBar().showMessage(result.error.message)
+            self.statusBar().showMessage(error_text(result.error))
         self._update_zoom_controls()
 
     def closeEvent(self, event: QCloseEvent) -> None:
@@ -1509,7 +1569,7 @@ class MainWindow(QMainWindow):
             if self.derivation_dialog is not None:
                 return
         if any(session.saving for session in self.manager.sessions.values()):
-            self.statusBar().showMessage("Attendi la fine del salvataggio prima di chiudere.")
+            self.statusBar().showMessage(self.tr("Wait for the save to finish before closing."))
             return
         self._closing_application = True
         for document_id, session in tuple(self.manager.sessions.items()):

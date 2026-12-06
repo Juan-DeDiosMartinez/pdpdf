@@ -23,9 +23,9 @@ def test_welcome_stays_centered_when_window_resizes(window, app):
     assert window.welcome.isVisible()
     assert window.tabs.count() == 0
     title = next(label for label in window.welcome.findChildren(QLabel)
-                 if label.text() == "Apri un PDF")
+                 if label.text() == "Open a PDF")
     expected_labels = {
-        "Apri un PDF", "Trascina un documento in questa finestra",
+        "Open a PDF", "Drag a document into this window",
         "Ctrl+O", f"pdpdf · v{application_version()}",
     }
     assert expected_labels <= {label.text() for label in window.welcome.findChildren(QLabel)}

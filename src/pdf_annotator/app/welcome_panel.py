@@ -45,7 +45,7 @@ class WelcomePanel(QScrollArea):
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         group.addWidget(logo, alignment=center)
         group.addSpacing(10)
-        title = QLabel("Apri un PDF")
+        title = QLabel(self.tr("Open a PDF"))
         title.setObjectName("welcomeTitle")
         title_font = QFont(self.font())
         title_font.setPixelSize(26)
@@ -53,12 +53,12 @@ class WelcomePanel(QScrollArea):
         title.setFont(title_font)
         group.addWidget(title, alignment=center)
         group.addSpacing(4)
-        hint = QLabel("Trascina un documento in questa finestra")
+        hint = QLabel(self.tr("Drag a document into this window"))
         hint.setObjectName("welcomeHint")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         group.addWidget(hint)
         group.addSpacing(12)
-        self.open_button = QPushButton("Apri PDF…")
+        self.open_button = QPushButton(self.tr("Open PDF…"))
         self.open_button.setObjectName("welcomeOpen")
         self.open_button.setIcon(icon("open-folder", size=18, color=CHROME.background))
         self.open_button.setIconSize(QSize(18, 18))
@@ -70,7 +70,8 @@ class WelcomePanel(QScrollArea):
         shortcut.setFont(status_font(self.font()))
         group.addWidget(shortcut, alignment=center)
 
-        footer = QLabel(f"{APPLICATION_NAME} · v{application_version()}")
+        footer = QLabel(self.tr("{app_name} · v{version}").format(
+            app_name=APPLICATION_NAME, version=application_version()))
         footer.setObjectName("welcomeHint")
         footer.setFont(status_font(self.font()))
         # Balance the footer vertically, giving back its mirror space in short windows.

@@ -132,7 +132,7 @@ class SaveCoordinator:
             generation = payload.get("new_generation")
             if generation is not None:
                 if type(generation) is not int or generation != session.document_generation + 1:
-                    self.manager._fail(session, ErrorInfo("SAVE_PROTOCOL", "Generazione di salvataggio non valida."))
+                    self.manager._fail(session, ErrorInfo("SAVE_PROTOCOL", "Generazione di salvataggio non valida.", reason="save_generation"))
                     return
                 session.document_generation = generation
                 session.annotations = {key: replace(model, document_generation=generation)
@@ -150,7 +150,7 @@ class SaveCoordinator:
                     self._change_identity(session, FileIdentity(**payload["identity"]))
             if response.success:
                 if payload.get("saved_revision") != session.document_revision or generation is None:
-                    self.manager._fail(session, ErrorInfo("SAVE_PROTOCOL", "Revisione salvata non valida."))
+                    self.manager._fail(session, ErrorInfo("SAVE_PROTOCOL", "Revisione salvata non valida.", reason="saved_revision"))
                     return
                 session.saved_revision = payload["saved_revision"]
                 session.saved_history_state_id = session.history_state_id

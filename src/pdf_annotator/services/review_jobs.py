@@ -22,7 +22,9 @@ from .review_batches import (
 )
 from .review_contract.corrections import parse_corrections
 from .review_contract.metrics import DEFAULT_MODEL, SOL_MODEL, STANDARD_RATES, Rates, estimated_cost, get_usage
-from .review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES, TEXTUAL_PROMPT_PROFILE
+from .review_contract.prompt_profiles import (
+    DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES, TEXTUAL_PROMPT_PROFILE, instructions_with_explanation_language,
+)
 from .review_contract.responses import (
     PageInterval, RunFailure, compose_mapped_prompt, normalize_context, request_body, response_text,
 )
@@ -50,12 +52,15 @@ class ReviewSettings:
     project_limits: RateLimits = RateLimits()
     model_limits: RateLimits = RateLimits()
     archive_textual_proposals: bool = False
+    explanation_language: str = "it"
 
     def __post_init__(self) -> None:
         if not isinstance(self.model, str) or self.model not in STANDARD_RATES:
             raise ValueError("Unknown review model")
         if self.profile not in PROMPT_PROFILES:
             raise ValueError("Unknown review profile")
+        if self.explanation_language not in ("it", "en"):
+            raise ValueError("Invalid review explanation language")
         if type(self.archive_textual_proposals) is not bool or (
                 self.archive_textual_proposals and self.profile != TEXTUAL_PROMPT_PROFILE):
             raise ValueError("Proposal diagnostics require textual review")
@@ -370,7 +375,8 @@ class ReviewScheduler:
     async def _start(self, job: ReviewJob, first: int, last: int | None) -> dict:
         settings = job.settings
         try:
-            job._instructions = PROMPT_PROFILES[settings.profile].path.read_text(encoding="utf-8")
+            base_instructions = PROMPT_PROFILES[settings.profile].path.read_text(encoding="utf-8")
+            job._instructions = instructions_with_explanation_language(base_instructions, settings.explanation_language)
             if isinstance(job._transport, OpenAIReviewTransport):
                 job._transport.check_local_metadata(job._instructions)
             job._base_tokens = (len(job._instructions.encode("utf-8"))
@@ -385,7 +391,7 @@ class ReviewScheduler:
                 "request_timeout_seconds": getattr(job._transport, "timeout", None),
                 "tokens_per_page": settings.tokens_per_page, "project_limits": asdict(settings.project_limits),
                 "model_limits": asdict(settings.model_limits),
-                "prompt_sha256": sha256(job._instructions.encode("utf-8")).hexdigest(),
+                "prompt_sha256": sha256(base_instructions.encode("utf-8")).hexdigest(),
                 "editorial_context": job._context, "currency": "USD",
                 "rates_per_million": {key: str(value) for key, value in asdict(settings.pricing).items()},
             })

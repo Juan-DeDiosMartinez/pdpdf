@@ -192,7 +192,8 @@ def test_failure_presentation_with_open_editor_does_not_reenter_or_submit(
     window.manager.session_changed.emit(session.document_id)
     window.manager.session_changed.emit(session.document_id)
 
-    assert view.error_message == "Errore forzato"
+    assert view.error_message == "The PDF operation failed."
+    assert session.error.message == "Errore forzato"
     assert view._text_editor is not None
     assert view._text_editor.toPlainText() == "Contenuto recuperabile"
     assert session.worker.submitted_counts[Operation.ANNOTATION_COMMAND] == before

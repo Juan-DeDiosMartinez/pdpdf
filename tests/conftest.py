@@ -51,6 +51,18 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
+@pytest.fixture
+def italian_window_options(app, tmp_path):
+    """Keep the Italian UI assertions independent of the Windows/user locale."""
+    from pdf_annotator.app.localization import install_localization
+    from pdf_annotator.app.preferences import AppPreferences
+
+    preferences = AppPreferences(tmp_path / "settings.ini")
+    assert preferences.save_language("it")
+    with install_localization(app, preferences.language) as ui_language:
+        yield {"preferences": preferences, "ui_language": ui_language}
+
+
 @pytest.fixture(scope="session")
 def immutable_pdf_source(tmp_path_factory):
     """Create each deterministic PDF shape once, then hand tests private copies."""

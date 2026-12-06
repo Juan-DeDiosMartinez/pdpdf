@@ -119,7 +119,7 @@ class ReviewApplicationBridge(QObject):
             if session is not None and session.lifecycle == Lifecycle.READY:
                 # A lost success can leave the worker one revision ahead of
                 # AnnotationService. Retire the session's mutation path.
-                self._manager._fail(session, ErrorInfo("PROTOCOL_ERROR", "Risposta di annotazione incerta."))
+                self._manager._fail(session, ErrorInfo("PROTOCOL_ERROR", "Risposta di annotazione incerta.", reason="review_annotation_response"))
 
     @Slot(str)
     def _session_changed(self, document_id: str) -> None:

@@ -94,8 +94,8 @@ def test_active_session_ticked_first_with_bounded_background_fairness(manager):
 
 
 @pytest.fixture
-def window(app):
-    instance = MainWindow()
+def window(italian_window_options):
+    instance = MainWindow(**italian_window_options)
     instance.show()
     yield instance
     for session in instance.manager.sessions.values():
@@ -378,7 +378,7 @@ def test_open_action_dialog_and_failed_open_leave_no_tab(pdf_files, window):
     window.file_dialog.reject()
     wait_until(lambda: window.tabs.count() == 1)
     assert window.tabs.tabText(0) == "normal.pdf"
-    assert "5 pagine" in window.page_count_label.text()
+    assert window.page_count_label.text() == "5 pagine"
     wait_until(lambda: 0 in window.tabs.widget(0).scheduler.rasters)
     window.open_paths([str(pdf_files / "invalid.pdf")])
     wait_until(lambda: "danneggiato" in window.statusBar().currentMessage()

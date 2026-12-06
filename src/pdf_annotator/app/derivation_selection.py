@@ -6,6 +6,13 @@ from pathlib import Path
 import re
 
 
+class PageSelectionError(ValueError):
+    def __init__(self, reason: str, limit: int = 0) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.limit = limit
+
+
 @dataclass(frozen=True)
 class PageSelection:
     mode: str
@@ -20,18 +27,17 @@ class PageSelection:
         for part in text.split(","):
             match = re.fullmatch(r"([0-9]+)(?:\s*[-–]\s*([0-9]+))?", part.strip())
             if match is None or (mode == "split" and match[2] is not None):
-                raise ValueError("Indica numeri di pagina separati da virgole." if mode == "split"
-                                 else "Indica numeri o intervalli di pagine separati da virgole.")
+                raise PageSelectionError("split_syntax" if mode == "split" else "extract_syntax")
             try:
                 first = int(match[1])
                 last = int(match[2]) if match[2] is not None else first
             except ValueError:
-                raise ValueError("Numero di pagina non valido.") from None
+                raise PageSelectionError("invalid_page") from None
             limit = count - (mode == "split")
             if not 1 <= first <= last <= limit:
-                raise ValueError(f"Usa pagine da 1 a {limit}." if limit else "Il PDF ha una sola pagina.")
+                raise PageSelectionError("page_range" if limit else "single_page", limit)
             if mode == "split" and first - 1 in pages:
-                raise ValueError("Ogni punto di divisione deve comparire una volta sola.")
+                raise PageSelectionError("duplicate_split")
             pages.update(range(first - 1, last))
         return cls(mode, count, tuple(sorted(pages)))
 

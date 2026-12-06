@@ -205,7 +205,7 @@ def run_document_worker(conn: Any, document_id: str, source: DocumentSource, *,
                         payload = derive_documents(doc, current_identity, dispatcher.document_revision,
                                                    request.payload, is_cancelled)
                     except DeriveError as exc:
-                        error = ErrorInfo(exc.code, str(exc))
+                        error = ErrorInfo(exc.code, str(exc), reason=exc.reason)
                         if exc.paths:
                             payload["recovery_paths"] = list(exc.paths)
                 elif request.operation == Operation.REVIEW_SNAPSHOT and doc is not None:

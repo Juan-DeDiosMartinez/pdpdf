@@ -9,7 +9,9 @@ if TYPE_CHECKING:
 
 
 class UnsupportedStructure(ValueError):
-    pass
+    def __init__(self, message: str, *, reason: str | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 def _object(doc: "pymupdf.Document", xref: int) -> dict[str, Any]:

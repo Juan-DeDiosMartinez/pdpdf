@@ -58,12 +58,12 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
     assert window.chrome_brand.isVisible()
     assert window.windowFlags() & Qt.WindowType.FramelessWindowHint
     menu_actions = {action.text(): action for action in menu.actions()}
-    for title in ("File", "Modifica", "Visualizza"):
+    for title in ("File", "Edit", "View"):
         geometry = menu.actionGeometry(menu_actions[title])
         assert geometry.width() > 0 and geometry.height() > 0
         assert menu.rect().contains(geometry.center())
     assert window.chrome_brand.geometry().right() < menu.actionGeometry(menu_actions["File"]).left()
-    assert [action.text() for action in menu.actions()] == ["File", "Modifica", "Visualizza"]
+    assert [action.text() for action in menu.actions()] == ["File", "Edit", "View"]
 
     def assert_flat_empty_window():
         assert window.tabs.count() == 0
@@ -101,7 +101,7 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
     assert abs(menu_center - tab_center) <= 2
     assert view.mapTo(window, QPoint()).y() >= tab_bar.mapTo(window, QPoint()).y() + tab_bar.height()
     assert window.annotation_palette.isVisible()
-    assert window.page_count_label.text() == f"{session.page_count} pagine"
+    assert window.page_count_label.text() == f"Pages: {session.page_count}"
     assert window.manager.request_close(session.document_id)
     wait_until(lambda: window.tabs.count() == 0)
     assert window.page_count_label.text() == ""
@@ -230,7 +230,7 @@ def test_qt_chrome_owns_caption_controls_and_background_move(chrome_window, monk
     assert calls == ["move"]
     QTest.mouseDClick(chrome.controls, Qt.MouseButton.LeftButton, pos=point)
     wait_until(window.isMaximized)
-    assert chrome.maximize_button.accessibleName() == "Ripristina"
+    assert chrome.maximize_button.accessibleName() == "Restore"
     assert window.contentsMargins().isNull()
     chrome.maximize_button.setFocus(Qt.FocusReason.TabFocusReason)
     QTest.keyClick(chrome.maximize_button, Qt.Key.Key_Space)

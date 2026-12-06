@@ -1100,3 +1100,47 @@ Pubblicata v0.20.1 come ultima release stabile. Verificati i cinque
 download e aggiornato lo stabile con backup integro della v0.20.0.
 Il collaudo runtime dell’installazione stabile spetta all’utente.
 Vedere `M35_5_REPORT.md`.
+
+### M38.4 — Consolidamento della rinomina GitHub (completato)
+
+Rebranding da fuPDF a pdpdf concluso e approvato. L’utente ha rinominato
+il repository pubblico e ha aggiornato personalmente la descrizione e i
+topic. La verifica di continuità e i riferimenti aggiornati sono registrati
+in [M38_4_REPORT.md](M38_4_REPORT.md).
+
+### M39.1 — Audit e progettazione dell’internazionalizzazione (approvato)
+
+L’audit definisce l’inventario dei testi, i contratti linguistici dei due
+profili IA e il piano proposto per italiano e inglese. La prima release
+pubblica multilingue è prevista come v0.21.0. Le decisioni, le dipendenze
+e i gate proposti sono in [M39_1_REPORT.md](M39_1_REPORT.md).
+
+### M39.2 — Infrastruttura di internazionalizzazione (collaudo approvato)
+
+Approvati QTranslator e cataloghi TS/QM, inglese sorgente e fallback,
+italiano e inglese iniziali, scelta automatica da preferenze del sistema
+e applicazione al successivo avvio normale. Gli errori sono tradotti al
+livello di presentazione. I selettori Windows conservano la UI nativa.
+La preferenza è in `%LOCALAPPDATA%\pdpdf\settings.ini`.
+
+Tranche rappresentativa, toolchain verificabile e ricette predisposte
+per i QM. Verifiche AT-I18N-01 e parte automatizzabile di AT-I18N-02.
+L’utente ha confermato il PASS del collaudo manuale all’avvio di M39.3.
+Vedere [M39_2_REPORT.md](M39_2_REPORT.md).
+
+Decisioni per le fasi successive, da attuare con autorizzazione della
+rispettiva milestone:
+
+- autore delle nuove annotazioni IA `pdpdf AI`, previa verifica della compatibilità;
+- suffissi localizzati per i PDF estratti `_estratto.pdf` e `_extracted.pdf`;
+- qualificazione iniziale di entrambi i profili IA su documenti italiani, inglesi e misti;
+- interventi sulle euristiche linguistiche guidati da problemi riprodotti.
+
+### M39.3 — Localizzazione completa dell’interfaccia
+
+Localizzazione italiana e inglese delle superfici desktop e dei messaggi
+di presentazione censiti in M39.1. Il suggerimento per l’estrazione usa
+`_estratto.pdf` oppure `_extracted.pdf` secondo la lingua effettiva.
+Verifiche AT-I18N-03, AT-I18N-04 e parte automatizzabile di AT-I18N-05.
+L’utente ha confermato il PASS del collaudo manuale all’avvio di M39.4b.
+Vedere [M39_3_REPORT.md](M39_3_REPORT.md).

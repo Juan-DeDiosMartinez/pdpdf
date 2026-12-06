@@ -148,16 +148,19 @@ class ReviewController(QObject):
         return session.worker
 
     def start(self, document_id: str, *, profile: str, first: int, last: int,
-              context: dict[str, str], model: str = DEFAULT_MODEL, archive_textual_proposals: bool = False) -> bool:
+              context: dict[str, str], model: str = DEFAULT_MODEL, archive_textual_proposals: bool = False,
+              explanation_language: str = "it") -> bool:
         session = self.manager.sessions.get(document_id)
         if session is None or not 0 <= first <= last < session.page_count:
             return False
         try:
             settings = (ReviewSettings(profile=profile, model=model, max_output_tokens=TEXTUAL_OUTPUT_TOKENS,
-                                       archive_textual_proposals=archive_textual_proposals)
-                        if profile == TEXTUAL_PROMPT_PROFILE else ReviewSettings(profile=profile, model=model))
+                                       archive_textual_proposals=archive_textual_proposals,
+                                       explanation_language=explanation_language)
+                        if profile == TEXTUAL_PROMPT_PROFILE else
+                        ReviewSettings(profile=profile, model=model, explanation_language=explanation_language))
         except ValueError:
-            self.errors[document_id] = "Modello o profilo di revisione non valido."
+            self.errors[document_id] = "invalid_review_settings"
             self.changed.emit()
             return False
         return self._queue_launch(document_id, settings={
@@ -175,7 +178,7 @@ class ReviewController(QObject):
             try:
                 self._scheduler.resume_application(self.entries[document_id].job)
             except ValueError:
-                self.errors[document_id] = "Impossibile riprendere l’applicazione in questa scheda."
+                self.errors[document_id] = "application_resume_failed"
             self._changed()
 
     def _queue_launch(self, document_id: str, **options) -> bool:
@@ -270,7 +273,7 @@ class ReviewController(QObject):
             return False
         if self._closing or self._ready_worker(document_id) is not launch.client:
             self._launch = None
-            self.errors[document_id] = "La scheda non è disponibile per l’avvio."
+            self.errors[document_id] = "launch_tab_unavailable"
             return True
         entry = self.entries.get(document_id)
         try:
@@ -299,7 +302,7 @@ class ReviewController(QObject):
                 self.entries[document_id] = ReviewEntry(job, title, pages)
             self.latest_document = document_id
         except (ValueError, RuntimeError, OSError, ReviewWorkerError, RunFailure):
-            self.errors[document_id] = "Impossibile avviare la revisione con la configurazione corrente."
+            self.errors[document_id] = "review_launch_failed"
         finally:
             # A cleanup still in flight owns its snapshot and keeps this launch
             # pending for the next Qt tick.

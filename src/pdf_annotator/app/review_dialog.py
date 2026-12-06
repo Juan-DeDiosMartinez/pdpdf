@@ -1,8 +1,9 @@
 """Non-modal controls and monitor for one explicitly selected review session."""
 
+from decimal import Decimal
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, QSize, Qt, QUrl
+from PySide6.QtCore import QSignalBlocker, QSize, QT_TRANSLATE_NOOP, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit,
                                QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QSpinBox,
@@ -11,76 +12,71 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBox
 from ..services.review_contract.metrics import DEFAULT_MODEL, SOL_MODEL, TERRA_MODEL
 from ..services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES, TEXTUAL_PROMPT_PROFILE
 from .document_session import Lifecycle
+from .localization import LANGUAGES, number, presentation_locale
 from .review_controller import ReviewController
 from .ui_chrome import COLORS, icon
 
 
 MODEL_NAMES = {SOL_MODEL: "GPT-6.1 Sol", TERRA_MODEL: "GPT-6.1 Terra"}
-JOB_STATES = {"completed": "Completata", "partial": "Completata parzialmente",
-              "suspended": "Sospesa", "interrupted": "Interrotta", "failed": "Errore"}
+JOB_STATES = {
+    "completed": QT_TRANSLATE_NOOP("ReviewDialog", "Completed"),
+    "partial": QT_TRANSLATE_NOOP("ReviewDialog", "Partially completed"),
+    "suspended": QT_TRANSLATE_NOOP("ReviewDialog", "Suspended"),
+    "interrupted": QT_TRANSLATE_NOOP("ReviewDialog", "Interrupted"),
+    "failed": QT_TRANSLATE_NOOP("ReviewDialog", "Error"),
+}
 DIAGNOSTICS = {
-    "authentication_failed": "OpenAI ha rifiutato la chiave API.",
-    "quota_exhausted": "Quota o credito OpenAI esaurito.",
-    "permission_denied": "Permessi OpenAI insufficienti.",
-    "model_unavailable": "Modello OpenAI non disponibile per il progetto.",
-    "persistence_failed": "Impossibile aggiornare l’archivio locale.",
-    "review_recovery_unavailable": "Impossibile ricostruire il report dai risultati conservati.",
-    "worker_unavailable": "Processo PDF non disponibile.",
-    "REVIEW_EXTRACT_PRIVACY_FAILED": "Impossibile rimuovere in sicurezza i dati accessori dall’estratto PDF.",
-    "response_incomplete": "Risposta del modello incompleta.",
-    "response_refused": "Il modello ha rifiutato la richiesta.",
-    "invalid_proposal_json": "Il modello ha restituito un JSON non valido.",
-    "invalid_proposal_envelope": "La risposta non contiene l’array di proposte richiesto.",
-    "batch_proposal_limit": "Superato il limite di proposte del batch.",
-    "session_proposal_limit": "Raggiunto il limite di proposte o di dimensione della sessione.",
-    "proposal_size_limit": "La risposta supera il limite di dimensione.",
-    "connection_timeout": "Tempo di connessione scaduto.",
-    "remote_outcome_unknown": "Il provider non ha confermato l’esito della richiesta.",
-    "model_context_exceeded": "L’input e la risposta prevista superano il contesto del modello.",
+    "invalid_review_settings": QT_TRANSLATE_NOOP("ReviewDialog", "Invalid review model or profile."),
+    "application_resume_failed": QT_TRANSLATE_NOOP("ReviewDialog", "Could not resume applying annotations in this tab."),
+    "launch_tab_unavailable": QT_TRANSLATE_NOOP("ReviewDialog", "The document tab is unavailable for starting the review."),
+    "review_launch_failed": QT_TRANSLATE_NOOP("ReviewDialog", "Could not start the review with the current settings."),
+    "authentication_failed": QT_TRANSLATE_NOOP("ReviewDialog", "OpenAI rejected the API key."),
+    "quota_exhausted": QT_TRANSLATE_NOOP("ReviewDialog", "The OpenAI quota or credit has been exhausted."),
+    "permission_denied": QT_TRANSLATE_NOOP("ReviewDialog", "Insufficient OpenAI permissions."),
+    "model_unavailable": QT_TRANSLATE_NOOP("ReviewDialog", "The OpenAI model is unavailable for this project."),
+    "persistence_failed": QT_TRANSLATE_NOOP("ReviewDialog", "Could not update the local archive."),
+    "review_recovery_unavailable": QT_TRANSLATE_NOOP("ReviewDialog", "Could not rebuild the report from the saved results."),
+    "worker_unavailable": QT_TRANSLATE_NOOP("ReviewDialog", "The PDF worker is unavailable."),
+    "REVIEW_EXTRACT_PRIVACY_FAILED": QT_TRANSLATE_NOOP("ReviewDialog", "Could not safely remove auxiliary data from the PDF extract."),
+    "response_incomplete": QT_TRANSLATE_NOOP("ReviewDialog", "The model response was incomplete."),
+    "response_refused": QT_TRANSLATE_NOOP("ReviewDialog", "The model declined the request."),
+    "invalid_proposal_json": QT_TRANSLATE_NOOP("ReviewDialog", "The model returned invalid JSON."),
+    "invalid_proposal_envelope": QT_TRANSLATE_NOOP("ReviewDialog", "The response is missing the required proposals array."),
+    "batch_proposal_limit": QT_TRANSLATE_NOOP("ReviewDialog", "The batch proposal limit was exceeded."),
+    "session_proposal_limit": QT_TRANSLATE_NOOP("ReviewDialog", "The session proposal or size limit was reached."),
+    "proposal_size_limit": QT_TRANSLATE_NOOP("ReviewDialog", "The response exceeds the size limit."),
+    "connection_timeout": QT_TRANSLATE_NOOP("ReviewDialog", "The connection timed out."),
+    "remote_outcome_unknown": QT_TRANSLATE_NOOP("ReviewDialog", "The provider did not confirm the outcome of the request."),
+    "model_context_exceeded": QT_TRANSLATE_NOOP("ReviewDialog", "The input and expected response exceed the model’s context window."),
 }
-BATCH_STATES = {"failed": "Fallito", "uncertain": "Esito API incerto",
-                "cancelled": "Interrotto", "too_large": "Estratto troppo grande", "not_reviewed": "Non revisionato"}
+BATCH_STATES = {
+    "failed": QT_TRANSLATE_NOOP("ReviewDialog", "Failed"),
+    "uncertain": QT_TRANSLATE_NOOP("ReviewDialog", "API outcome uncertain"),
+    "cancelled": QT_TRANSLATE_NOOP("ReviewDialog", "Canceled"),
+    "too_large": QT_TRANSLATE_NOOP("ReviewDialog", "Extract too large"),
+    "not_reviewed": QT_TRANSLATE_NOOP("ReviewDialog", "Not reviewed"),
+}
 TEXTUAL_PHASES = {
-    "textual_preparation": "Preparazione del testo e generazione dei batch…",
-    "textual_batches": "Revisione dei batch…",
-    "textual_localization": "Localizzazione e pianificazione delle correzioni…",
+    "textual_preparation": QT_TRANSLATE_NOOP("ReviewDialog", "Preparing text and generating batches…"),
+    "textual_batches": QT_TRANSLATE_NOOP("ReviewDialog", "Reviewing batches…"),
+    "textual_localization": QT_TRANSLATE_NOOP("ReviewDialog", "Locating and planning corrections…"),
 }
-REVIEW_NOTICE = (
-    "Le eventuali informazioni editoriali che inserisci vengono inviate al servizio IA. "
-    "Le correzioni vengono inserite nel PDF come annotazioni. L’utilizzo dell’IA comporta un costo."
-)
-MULTIMODAL_NOTICE = (
-    "Vengono inviate a OpenAI le pagine selezionate, eventuali pagine adiacenti di contesto "
-    "e le annotazioni presenti. I metadati accessori e i file allegati vengono rimossi dall’estratto."
-    "\n\n" + REVIEW_NOTICE
-)
-TEXTUAL_NOTICE = (
-    "Vengono inviati a OpenAI il testo estratto, i riferimenti alle pagine e le eventuali note pertinenti. "
-    "Il PDF e le immagini rimangono sul computer."
-    "\n\n" + REVIEW_NOTICE + " Le annotazioni sono applicate soltanto alle pagine selezionate."
-)
 CREDENTIAL_STATES = {
-    "unchecked": "Stato della chiave non disponibile.",
-    "vault": "Chiave configurata in Windows.",
-    "environment": "Chiave disponibile dalla variabile di sviluppo OPENAI_API_KEY.",
-    "missing": "Configura una chiave API per avviare la revisione.",
-    "error": "Chiave API non disponibile.",
+    "unchecked": QT_TRANSLATE_NOOP("ReviewDialog", "API key status unavailable."),
+    "vault": QT_TRANSLATE_NOOP("ReviewDialog", "API key set in Windows."),
+    "environment": QT_TRANSLATE_NOOP("ReviewDialog", "API key available from the OPENAI_API_KEY development variable."),
+    "missing": QT_TRANSLATE_NOOP("ReviewDialog", "Set an API key to start a review."),
+    "error": QT_TRANSLATE_NOOP("ReviewDialog", "API key unavailable."),
 }
 CREDENTIAL_ERRORS = {
-    "invalid_key": "Chiave non valida. Inserisci la chiave senza spazi interni.",
-    "vault_write_failed": "Impossibile salvare la chiave in Windows.",
-    "vault_delete_failed": "Impossibile eliminare la chiave da Windows.",
+    "invalid_key": QT_TRANSLATE_NOOP("ReviewDialog", "Invalid key. Enter the key without internal spaces."),
+    "vault_write_failed": QT_TRANSLATE_NOOP("ReviewDialog", "Could not save the key in Windows."),
+    "vault_delete_failed": QT_TRANSLATE_NOOP("ReviewDialog", "Could not delete the key from Windows."),
 }
-
-
-def _cost(value, unknown: int) -> str:
-    if value is None:
-        return "non disponibile"
-    return f"{value} USD" + (f" (parziale, {unknown} con costo ignoto)" if unknown else "")
 
 
 class ReviewDialog(QDialog):
-    def __init__(self, controller: ReviewController, parent: QWidget) -> None:
+    def __init__(self, controller: ReviewController, parent: QWidget, *, interface_language: str) -> None:
         # On Windows an owned window stays above its owner in the z-order.
         # MainWindow retains this widget and closes it during shutdown.
         super().__init__(None, Qt.WindowType.Window | Qt.WindowType.WindowTitleHint
@@ -89,9 +85,10 @@ class ReviewDialog(QDialog):
         parent.destroyed.connect(self.deleteLater)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.controller = controller
+        self._interface_language = interface_language
         self.document_id: str | None = None
         self._listed_report: dict | None = None
-        self.setWindowTitle("Revisione con IA")
+        self.setWindowTitle(self.tr("AI Review"))
         self.setFont(parent.font())
         self.setModal(False)
         self.setObjectName("reviewDialog")
@@ -109,6 +106,7 @@ class ReviewDialog(QDialog):
         self.document.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.document)
         self.state = QLabel(self)
+        self.state.setTextFormat(Qt.TextFormat.PlainText)
         self.state.setWordWrap(True)
         layout.addWidget(self.state)
 
@@ -116,42 +114,57 @@ class ReviewDialog(QDialog):
         form = QFormLayout(self.configuration)
         form.setContentsMargins(0, 0, 0, 0)
         self.profile = QComboBox(self.configuration)
+        profiles = {DEFAULT_PROMPT_PROFILE: self.tr("Multimodal Review (Schoolbooks)"),
+                    TEXTUAL_PROMPT_PROFILE: self.tr("Text Review")}
         for profile_id, profile in PROMPT_PROFILES.items():
-            self.profile.addItem(profile.name, profile_id)
+            self.profile.addItem(profiles.get(profile_id, profile.name), profile_id)
         self.profile.setCurrentIndex(self.profile.findData(DEFAULT_PROMPT_PROFILE))
-        form.addRow("Profilo", self.profile)
+        form.addRow(self.tr("Profile"), self.profile)
+        language_label = self.tr("Language of explanations")
+        language_hint = QLabel(self.tr("The text is reviewed in its original language."), self.configuration)
+        language_hint.setWordWrap(True)
+        self.explanation_language = QComboBox(self.configuration)
+        self.explanation_language.setAccessibleName(language_label)
+        self.explanation_language.setAccessibleDescription(language_hint.text())
+        self.explanation_language.addItem(self.tr("Same as interface"))
+        for code in ("it", "en"):
+            self.explanation_language.addItem(LANGUAGES[code].name, code)
+        form.addRow(language_label, self.explanation_language)
+        form.addRow(language_hint)
         self.model = QComboBox(self.configuration)
         for model_id, label in MODEL_NAMES.items():
             self.model.addItem(label, model_id)
         self.model.setCurrentIndex(self.model.findData(DEFAULT_MODEL))
-        form.addRow("Modello IA", self.model)
+        form.addRow(self.tr("AI Model"), self.model)
         self.page_mode = QComboBox(self.configuration)
-        self.page_mode.addItems(["Intero documento", "Intervallo"])
-        form.addRow("Pagine", self.page_mode)
+        self.page_mode.addItems([self.tr("Entire Document"), self.tr("Page Range")])
+        form.addRow(self.tr("Pages"), self.page_mode)
         self.limits = QWidget(self.configuration)
-        self.limits.setToolTip("La pagina 1 è la prima pagina del PDF, a prescindere dalla numerazione stampata.")
+        self.limits.setToolTip(self.tr("Page 1 is the first page in the PDF, regardless of the printed page number."))
         ranges = QHBoxLayout(self.limits)
         ranges.setContentsMargins(0, 0, 0, 0)
         self.first_page = QSpinBox(self.limits)
         self.last_page = QSpinBox(self.limits)
-        self.first_page.setAccessibleName("Prima pagina fisica")
-        self.last_page.setAccessibleName("Ultima pagina fisica")
-        first_steps = self._add_page_stepper(ranges, self.first_page)
+        self.first_page.setAccessibleName(self.tr("First PDF page"))
+        self.last_page.setAccessibleName(self.tr("Last PDF page"))
+        first_steps = self._add_page_stepper(ranges, self.first_page, self.tr("Decrease first PDF page"),
+                                             self.tr("Increase first PDF page"))
         ranges.addWidget(QLabel("–", self.limits))
-        last_steps = self._add_page_stepper(ranges, self.last_page)
+        last_steps = self._add_page_stepper(ranges, self.last_page, self.tr("Decrease last PDF page"),
+                                            self.tr("Increase last PDF page"))
         ranges.addStretch()
         self._steps = {self.first_page: first_steps, self.last_page: last_steps}
-        form.addRow("Pagine fisiche", self.limits)
+        form.addRow(self.tr("PDF Pages"), self.limits)
         self.context: dict[str, QPlainTextEdit] = {}
-        for key, label, height in (("opera", "Opera", 43), ("destinatari", "Destinatari", 43),
-                                   ("indicazioni_aggiuntive", "Indicazioni aggiuntive", 63)):
+        for key, label, height in (("opera", self.tr("Work"), 43), ("destinatari", self.tr("Audience"), 43),
+                                   ("indicazioni_aggiuntive", self.tr("Additional Instructions"), 63)):
             field = QPlainTextEdit(self.configuration)
             field.setFixedHeight(height)
             field.setTabChangesFocus(True)
             self.context[key] = field
             form.addRow(label, field)
-        self.archive_proposals = QCheckBox("Conserva le proposte nell’archivio locale", self.configuration)
-        self.archive_proposals.setToolTip("Salva il testo delle proposte di questa revisione, anche se rifiutate.")
+        self.archive_proposals = QCheckBox(self.tr("Keep proposals in the local archive"), self.configuration)
+        self.archive_proposals.setToolTip(self.tr("Save the text of proposals from this review, including rejected proposals."))
         form.addRow(self.archive_proposals)
         layout.addWidget(self.configuration)
         self.notice = QLabel(self)
@@ -166,15 +179,15 @@ class ReviewDialog(QDialog):
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
         self.batches = QListWidget(self)
-        self.batches.setAccessibleName("Batch senza esito")
+        self.batches.setAccessibleName(self.tr("Batches without a result"))
         self.batches.setMaximumHeight(125)
         layout.addWidget(self.batches)
-        self.retry_hint = QLabel("La ripetizione può comportare un nuovo addebito.", self)
+        self.retry_hint = QLabel(self.tr("Retrying may incur an additional charge."), self)
         self.retry_hint.setWordWrap(True)
         layout.addWidget(self.retry_hint)
 
         credential_row = QHBoxLayout()
-        self.credentials_button = QPushButton("Chiave API…", self)
+        self.credentials_button = QPushButton(self.tr("API Key…"), self)
         self.credentials_button.setCheckable(True)
         credential_row.addWidget(self.credentials_button)
         self.credential_status = QLabel(self)
@@ -186,12 +199,12 @@ class ReviewDialog(QDialog):
         storage.setContentsMargins(0, 0, 0, 0)
         self.key = QLineEdit(self.credential_panel)
         self.key.setEchoMode(QLineEdit.EchoMode.Password)
-        self.key.setPlaceholderText("Nuova chiave OpenAI")
-        self.key.setAccessibleName("Nuova chiave OpenAI")
+        self.key.setPlaceholderText(self.tr("New OpenAI key"))
+        self.key.setAccessibleName(self.tr("New OpenAI key"))
         self.key.setInputMethodHints(Qt.InputMethodHint.ImhHiddenText | Qt.InputMethodHint.ImhSensitiveData
                                      | Qt.InputMethodHint.ImhNoPredictiveText)
-        self.store_key = QPushButton("Salva chiave", self.credential_panel)
-        self.delete_key = QPushButton("Elimina chiave", self.credential_panel)
+        self.store_key = QPushButton(self.tr("Save Key"), self.credential_panel)
+        self.delete_key = QPushButton(self.tr("Delete Key"), self.credential_panel)
         storage.addWidget(self.key, 1)
         storage.addWidget(self.store_key)
         storage.addWidget(self.delete_key)
@@ -199,13 +212,13 @@ class ReviewDialog(QDialog):
         self.credential_panel.hide()
 
         actions = QHBoxLayout()
-        self.report_button = QPushButton("Apri archivio", self)
-        self.retry_button = QPushButton("Riprova selezionati", self)
-        self.resume_button = QPushButton("Riprendi applicazione", self)
-        self.stop_button = QPushButton("Interrompi", self)
-        self.start_button = QPushButton("Avvia revisione", self)
+        self.report_button = QPushButton(self.tr("Open Archive"), self)
+        self.retry_button = QPushButton(self.tr("Retry Selected"), self)
+        self.resume_button = QPushButton(self.tr("Resume Applying"), self)
+        self.stop_button = QPushButton(self.tr("Stop"), self)
+        self.start_button = QPushButton(self.tr("Start Review"), self)
         self.start_button.setObjectName("reviewStart")
-        self.close_button = QPushButton("Chiudi", self)
+        self.close_button = QPushButton(self.tr("Close"), self)
         actions.addWidget(self.report_button)
         actions.addStretch()
         for button in (self.retry_button, self.resume_button, self.stop_button, self.start_button, self.close_button):
@@ -231,18 +244,20 @@ class ReviewDialog(QDialog):
         self.refresh()
         self.resize(500, self.sizeHint().height())
 
-    def _add_page_stepper(self, row: QHBoxLayout, spin: QSpinBox) -> tuple[QToolButton, QToolButton]:
+    def _add_page_stepper(self, row: QHBoxLayout, spin: QSpinBox, decrease: str,
+                          increase: str) -> tuple[QToolButton, QToolButton]:
+        spin.setLocale(presentation_locale())
         spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         spin.setKeyboardTracking(False)
         row.addWidget(spin)
         buttons = []
-        for step, direction, verb in ((-1, "down", "Riduci"), (1, "up", "Aumenta")):
+        for step, direction, label in ((-1, "down", decrease), (1, "up", increase)):
             button = QToolButton(self.limits)
             button.setObjectName("contextStepButton")
             button.setIcon(icon(f"chevron-{direction}"))
             button.setIconSize(QSize(16, 16))
-            button.setAccessibleName(f"{verb} {spin.accessibleName().lower()}")
-            button.setToolTip(button.accessibleName())
+            button.setAccessibleName(label)
+            button.setToolTip(label)
             button.setAutoRepeat(True)
             button.clicked.connect(lambda _checked=False, delta=step: spin.stepBy(delta))
             row.addWidget(button)
@@ -266,6 +281,7 @@ class ReviewDialog(QDialog):
             self.batches.clear()
             self.page_mode.setCurrentIndex(0)
             self.profile.setCurrentIndex(self.profile.findData(DEFAULT_PROMPT_PROFILE))
+            self.explanation_language.setCurrentIndex(0)
             self.archive_proposals.setChecked(False)
             self.model.setCurrentIndex(self.model.findData(DEFAULT_MODEL))
             for field in self.context.values():
@@ -335,6 +351,7 @@ class ReviewDialog(QDialog):
         profile = self.profile.currentData()
         if self.controller.start(self.document_id, profile=profile, first=first, last=last,
                                  context=editorial, model=self.model.currentData(),
+                                 explanation_language=self.explanation_language.currentData() or self._interface_language,
                                  archive_textual_proposals=(profile == TEXTUAL_PROMPT_PROFILE
                                                             and self.archive_proposals.isChecked())):
             self.archive_proposals.setChecked(False)
@@ -352,7 +369,7 @@ class ReviewDialog(QDialog):
         entry = self.controller.entries.get(self.document_id)
         if entry is not None and entry.report is not None:
             if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(entry.job.store.directory))):
-                self.state.setText("Impossibile aprire l’archivio locale.")
+                self.state.setText(self.tr("Could not open the local archive."))
 
     def _retry_controls(self) -> None:
         can_retry = self.controller.can_retry(self.document_id) and not self.controller.closing
@@ -373,14 +390,18 @@ class ReviewDialog(QDialog):
             status = batch["status"]
             if status == "completed":
                 continue
+            label = self.tr(BATCH_STATES[status]) if status in BATCH_STATES else self.tr("No result")
             if report.get("profile") == TEXTUAL_PROMPT_PROFILE:
                 detail = DIAGNOSTICS.get(batch.get("error"))
-                text = f"Batch {batch['batch']} · {BATCH_STATES.get(status, 'Senza esito')}"
-                QListWidgetItem(f"{text} · {detail}" if detail else text, self.batches)
+                text = self.tr("Batch {batch} · {status}").format(batch=number(batch["batch"]), status=label)
+                if detail is not None:
+                    text = self.tr("{state} · {detail}").format(state=text, detail=self.tr(detail))
+                QListWidgetItem(text, self.batches)
                 continue
             first, last = batch["target_pages"][0] + 1, batch["target_pages"][-1] + 1
-            pages = f"Pagina {first}" if first == last else f"Pagine {first}–{last}"
-            row = QListWidgetItem(f"{pages} · {BATCH_STATES.get(status, 'Senza esito')}", self.batches)
+            text = (self.tr("Page {page} · {status}").format(page=number(first), status=label) if first == last else
+                    self.tr("Pages {first}–{last} · {status}").format(first=number(first), last=number(last), status=label))
+            row = QListWidgetItem(text, self.batches)
             if status != "too_large":
                 row.setData(Qt.ItemDataRole.UserRole, batch["batch_id"])
                 row.setFlags(row.flags() | Qt.ItemFlag.ItemIsUserCheckable)
@@ -397,11 +418,11 @@ class ReviewDialog(QDialog):
         textual = entry is not None and entry.job.settings.profile == TEXTUAL_PROMPT_PROFILE
         limits = self.page_mode.currentIndex() == 1
         self.document.setText(Path(session.canonical_path).name if session is not None else
-                              entry.title if entry is not None else "Documento chiuso")
+                              entry.title if entry is not None else self.tr("Document closed"))
         self.configuration.setVisible(ready and not running)
         self.notice.setVisible(ready and not running)
         textual_setup = self.profile.currentData() == TEXTUAL_PROMPT_PROFILE
-        self.notice.setText(TEXTUAL_NOTICE if textual_setup else MULTIMODAL_NOTICE)
+        self.notice.setText(self._notice_text(textual_setup))
         form = self.configuration.layout()
         form.setRowVisible(self.archive_proposals, textual_setup)
         form.setRowVisible(self.limits, limits)
@@ -415,82 +436,110 @@ class ReviewDialog(QDialog):
         self.resume_button.setVisible(controller.can_resume_application(self.document_id))
         self.report_button.setVisible(report is not None and not report.get("archive_error")
                                       and ("cycle" in report or "binding" in report))
-        state = controller.errors.get(self.document_id, "")
+        issue = controller.errors.get(self.document_id)
+        state = self.tr(DIAGNOSTICS[issue]) if issue in DIAGNOSTICS else ""
         if not state:
             if running:
-                state = ("Interruzione in corso…" if entry and entry.stopping else
-                         "Preparazione…" if preparing else
-                         "Applicazione delle annotazioni…" if entry and entry.phase == "application" else
-                         TEXTUAL_PHASES[entry.phase] if entry and entry.phase in TEXTUAL_PHASES else
-                         "Analisi in corso…" if entry and entry.progress is not None else "Preparazione…")
+                state = (self.tr("Stopping…") if entry and entry.stopping else
+                         self.tr("Preparing…") if preparing else
+                         self.tr("Applying annotations…") if entry and entry.phase == "application" else
+                         self.tr(TEXTUAL_PHASES[entry.phase]) if entry and entry.phase in TEXTUAL_PHASES else
+                         self.tr("Analyzing…") if entry and entry.progress is not None else self.tr("Preparing…"))
             elif report is not None:
-                state = JOB_STATES.get(report["status"], "Errore")
-                error = report.get("error")
-                if error:
-                    state += " · " + DIAGNOSTICS.get(error, "La revisione richiede attenzione.")
-                if report.get("archive_error") or report.get("proposal_archive_error"):
-                    state += " · " + DIAGNOSTICS["persistence_failed"]
-                application = report.get("application", {})
-                if application.get("status") in ("interrupted", "failed"):
-                    state += (" · Applicazione interrotta" if application["status"] == "interrupted"
-                              else " · Applicazione incompleta")
-                    if application.get("error") in ("REVIEW_SOURCE_CHANGED", "REVIEW_SNAPSHOT_CHANGED",
-                                                     "REVIEW_SNAPSHOT_UNKNOWN", "session_invalid"):
-                        state += " · Il documento o lo snapshot non è più valido per questa revisione."
-                elif application.get("status") == "deferred" and error in (
-                        "persistence_failed", "review_recovery_unavailable"):
-                    state += " · Applicazione non avviata"
+                state = self._report_state(report)
             elif not ready:
-                state = "La scheda non è disponibile."
+                state = self.tr("The document tab is unavailable.")
         self.state.setText(state)
         self.state.setVisible(bool(state))
         progress = entry.progress if entry is not None and not preparing else None
         self.progress.setVisible(progress is not None or running)
-        if progress is not None and textual:
-            details = (f"Modello del job {MODEL_NAMES[entry.job.settings.model]} · Pagine richieste {progress.pages_total}\n"
-                       f"Batch riusciti {progress.batches_completed}/{progress.batches_total} · "
-                       f"Batch senza esito {progress.batches_failed}\n"
-                       f"Proposte ricevute {progress.corrections}\n"
-                       f"Stima prudenziale {_cost(progress.planned_cost_usd, 0)} · "
-                       f"Costo da consumo API {_cost(progress.cost_usd, progress.unknown_cost_attempts)}")
+        if progress is not None:
+            details = [self._progress_text(entry.job.settings.model, progress, textual)]
             if running and progress.rate_waiting_batches and not entry.stopping:
-                details += f"\nBatch in attesa per limiti API {progress.rate_waiting_batches}"
-            self.progress.setText(details)
-        elif progress is not None:
-            details = (f"Modello del job {MODEL_NAMES[entry.job.settings.model]}\n"
-                       f"Pagine analizzate {progress.pages_analyzed}/{progress.pages_total} · "
-                       f"Batch riusciti {progress.batches_completed}/{progress.batches_total}\n"
-                       f"Batch senza esito {progress.batches_failed} · Correzioni {progress.corrections}\n"
-                       f"Costo stimato {_cost(progress.cost_usd, progress.unknown_cost_attempts)}")
-            if running and progress.rate_waiting_batches and not entry.stopping:
-                details += f"\nBatch in attesa per limiti API {progress.rate_waiting_batches}"
-            self.progress.setText(details)
+                count = progress.rate_waiting_batches
+                details.append(self.tr("Batches waiting due to API limits: {count}", None, count).format(count=number(count)))
+            self.progress.setText("\n".join(details))
         elif running:
             pages = controller.requested_pages(self.document_id)
-            self.progress.setText(f"Pagine richieste {pages if pages is not None else 'non disponibili'}\n"
-                                  "Avanzamento e costo stimato non disponibili.")
+            range_count = number(pages) if pages is not None else self.tr("Unavailable")
+            self.progress.setText(self.tr("Pages requested: {pages}\nProgress and estimated cost are unavailable.")
+                                  .format(pages=range_count))
         app = (report or {}).get("application")
         self.summary.setVisible(app is not None)
-        if app is not None and textual:
-            counts = app["counts"]
-            self.summary.setText(
-                f"Applicate {app['applied']} · Rifiutate {app['rejected']} · "
-                f"Non supportate {counts.get('unsupported', 0)}\n"
-                f"Duplicati {counts.get('duplicate', 0)} · Conflitti {counts.get('conflict', 0)} · "
-                f"Non tentate {counts.get('not_attempted', 0)} · Incerte {counts.get('uncertain', 0)}")
-        elif app is not None:
-            self.summary.setText(
-                f"Pagine non analizzate {app.get('pages_not_analyzed', '—')} · "
-                f"Applicate {app.get('applied', '—')} · Già applicate {app.get('already_applied', '—')}\n"
-                f"Scartate {app.get('discarded', '—')} · Errori {app.get('errors', '—')} · "
-                f"Incerte {app.get('uncertain', '—')}")
+        if app is not None:
+            self.summary.setText(self._application_summary(app, textual))
         self._update_batches(report)
         self.batches.setVisible(self.batches.count() > 0)
         self._retry_controls()
-        credentials = CREDENTIAL_STATES[controller.credential_state]
+        credentials = self.tr(CREDENTIAL_STATES[controller.credential_state])
         if controller.credential_busy:
-            credentials = "Operazione sulla chiave in corso…"
+            credentials = self.tr("Updating API key…")
         elif controller.credential_error:
-            credentials = CREDENTIAL_ERRORS.get(controller.credential_error, "Impossibile accedere alle credenziali Windows.")
+            source = CREDENTIAL_ERRORS.get(controller.credential_error)
+            credentials = self.tr(source) if source is not None else self.tr("Could not access Windows credentials.")
         self.credential_status.setText(credentials)
         self._credential_controls()
+
+    def _notice_text(self, textual: bool) -> str:
+        if textual:
+            return self.tr("The extracted text, page references and any relevant notes are sent to OpenAI. "
+                           "The PDF and its images stay on your computer.\n\n"
+                           "Any editorial information you enter is sent to the AI service. Corrections are added to the PDF as annotations. "
+                           "Using AI incurs a cost. Annotations are applied only to the selected pages.")
+        return self.tr("The selected pages, any adjacent pages used for context, and existing annotations are sent to OpenAI. "
+                       "Supplementary metadata and attachments are removed from the extract.\n\n"
+                       "Any editorial information you enter is sent to the AI service. Corrections are added to the PDF as annotations. "
+                       "Using AI incurs a cost.")
+
+    def _report_state(self, report: dict) -> str:
+        state = [self.tr(JOB_STATES[report["status"]]) if report["status"] in JOB_STATES else self.tr("Error")]
+        error = report.get("error")
+        if error:
+            state.append(self.tr(DIAGNOSTICS[error]) if error in DIAGNOSTICS else self.tr("The review requires attention."))
+        if (report.get("archive_error") or report.get("proposal_archive_error")) and error != "persistence_failed":
+            state.append(self.tr(DIAGNOSTICS["persistence_failed"]))
+        application = report.get("application", {})
+        if application.get("status") in ("interrupted", "failed"):
+            state.append(self.tr("Applying annotations was interrupted") if application["status"] == "interrupted"
+                         else self.tr("Applying annotations is incomplete"))
+            if application.get("error") in ("REVIEW_SOURCE_CHANGED", "REVIEW_SNAPSHOT_CHANGED",
+                                             "REVIEW_SNAPSHOT_UNKNOWN", "session_invalid"):
+                state.append(self.tr("The document or snapshot is no longer valid for this review."))
+        elif application.get("status") == "deferred" and error in ("persistence_failed", "review_recovery_unavailable"):
+            state.append(self.tr("Applying annotations has not started"))
+        return " · ".join(state)
+
+    def _cost(self, value: Decimal | str | None, unknown: int) -> str:
+        if value is None:
+            return self.tr("Unavailable")
+        amount = number(Decimal(value))
+        if unknown:
+            return self.tr("{amount} USD (partial, {count} with unknown cost)", None, unknown).format(
+                amount=amount, count=number(unknown))
+        return self.tr("{amount} USD").format(amount=amount)
+
+    def _progress_text(self, model: str, progress, textual: bool) -> str:
+        counts = {name: number(getattr(progress, name)) for name in (
+            "pages_total", "pages_analyzed", "batches_completed", "batches_total", "batches_failed", "corrections")}
+        usage = self._cost(progress.cost_usd, progress.unknown_cost_attempts)
+        if textual:
+            return self.tr("Job model: {model} · Pages requested: {pages_total}\n"
+                           "Successful batches: {batches_completed}/{batches_total} · Batches without a result: {batches_failed}\n"
+                           "Proposals received: {corrections}\nConservative estimate: {planned} · API usage cost: {usage}").format(
+                               model=MODEL_NAMES[model], planned=self._cost(progress.planned_cost_usd, 0), usage=usage, **counts)
+        return self.tr("Job model: {model}\nPages analyzed: {pages_analyzed}/{pages_total} · "
+                       "Successful batches: {batches_completed}/{batches_total}\n"
+                       "Batches without a result: {batches_failed} · Corrections: {corrections}\nEstimated cost: {usage}").format(
+                           model=MODEL_NAMES[model], usage=usage, **counts)
+
+    def _application_summary(self, result: dict, textual: bool) -> str:
+        if textual:
+            counts = {key: number(result["counts"].get(key, 0))
+                      for key in ("unsupported", "duplicate", "conflict", "not_attempted", "uncertain")}
+            return self.tr("Applied: {applied} · Rejected: {rejected} · Unsupported: {unsupported}\n"
+                           "Duplicates: {duplicate} · Conflicts: {conflict} · Not attempted: {not_attempted} · Uncertain: {uncertain}").format(
+                               applied=number(result["applied"]), rejected=number(result["rejected"]), **counts)
+        counts = {key: number(result[key]) if key in result else "—" for key in (
+            "pages_not_analyzed", "applied", "already_applied", "discarded", "errors", "uncertain")}
+        return self.tr("Pages not analyzed: {pages_not_analyzed} · Applied: {applied} · Already applied: {already_applied}\n"
+                       "Discarded: {discarded} · Errors: {errors} · Uncertain: {uncertain}").format(**counts)

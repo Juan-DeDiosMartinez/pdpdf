@@ -2,12 +2,11 @@
 
 ## Canale riservato
 
-Il canale previsto per il repository pubblico è **Security → Advisories →
-Report a vulnerability** su GitHub. Il canale sarà disponibile dopo la
-creazione del repository pubblico e l'attivazione di *Private vulnerability
-reporting*. Se il pulsante è assente, attendi l'attivazione prima di inviare i
-dettagli. Tieni le vulnerabilità fuori dalle issue, dalle pull request e dalle
-discussioni pubbliche. [Configurazione del canale riservato su GitHub](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
+Nel repository pdpdf, apri **Security → Advisories** e usa **Report a
+vulnerability** se il pulsante è disponibile. Se è assente, attendi che sia
+attivato *Private vulnerability reporting* prima di inviare i dettagli.
+Tieni le vulnerabilità fuori dalle issue, dalle pull request e dalle
+discussioni pubbliche. [Avvisi di sicurezza di pdpdf](https://github.com/Juan-DeDiosMartinez/pdpdf/security/advisories) · [Configurazione del canale riservato su GitHub](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
 
 ## Contenuto della segnalazione
 

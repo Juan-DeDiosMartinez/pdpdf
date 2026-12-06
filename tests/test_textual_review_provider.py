@@ -13,7 +13,9 @@ import pytest
 from pdf_annotator.domain.kinds import AnnotationKind
 from pdf_annotator.domain.textual_review_limits import MAX_BATCH_PROPOSALS, MAX_SESSION_PROPOSALS
 from pdf_annotator.services.review_contract.metrics import SOL_MODEL
-from pdf_annotator.services.review_contract.prompt_profiles import PROMPT_PROFILES, TEXTUAL_PROMPT_PROFILE
+from pdf_annotator.services.review_contract.prompt_profiles import (
+    PROMPT_PROFILES, TEXTUAL_PROMPT_PROFILE, instructions_with_explanation_language,
+)
 from pdf_annotator.services.review_jobs import ReviewSettings
 from pdf_annotator.services.review_limits import RateLimits
 from pdf_annotator.services.review_transport import TransportResult, classify_response
@@ -110,7 +112,8 @@ def test_textual_dialog_native_save_reopen_and_usage(tmp_path, window):
     assert "Applicate 4" in dialog.summary.text() and "Rifiutate 3" in dialog.summary.text()
     assert dialog.report_button.isVisible()
     (request, material), = transport.calls
-    assert request["instructions"] == PROMPT_PROFILES[TEXTUAL_PROMPT_PROFILE].path.read_text(encoding="utf-8")
+    base = PROMPT_PROFILES[TEXTUAL_PROMPT_PROFILE].path.read_text(encoding="utf-8")
+    assert request["instructions"] == instructions_with_explanation_language(base, "it")
     assert request["text"]["format"]["type"] == "json_schema" and request["store"] is False
     assert request["model"] == SOL_MODEL and request["max_output_tokens"] == 16384
     assert all(block["type"] == "input_text" for msg in request["input"] for block in msg["content"])
@@ -128,7 +131,7 @@ def test_textual_dialog_native_save_reopen_and_usage(tmp_path, window):
     rows = [state["annotations"][0][r["annotation_id"]] for r in report["outcomes"][:3]]
     assert [row["Subtype"] for row in rows] == ["/Caret", "/StrikeOut", "/Caret"]
     assert rows[0]["IT"] == "/Replace" and rows[2]["Contents"] == "1 + à "
-    assert all(row["T"] == "Revisione IA" for row in rows)
+    assert all(row["T"] == "pdpdf AI" for row in rows)
     assert set(state["ai_reply_targets"][0]) >= {r["annotation_id"] for r in report["outcomes"][:3]}
     assert entry.job.snapshot is None and "pymupdf" not in sys.modules
 
@@ -230,13 +233,20 @@ def test_partial_batches_malformed_truncated_rate_limit_timeout(tmp_path, manage
             return response(incomplete=True)
         return response()
 
-    report = settled(start(manager, scheduler, session, TextTransport(proposals), characters=64))
+    transport = TextTransport(proposals)
+    settings = ReviewSettings(profile=TEXTUAL_PROMPT_PROFILE, explanation_language="en")
+    report = settled(start(manager, scheduler, session, transport, characters=64, settings=settings))
     assert report["status"] == "partial", report
     assert report["batches_completed"] > 1 and report["batches_without_result"] == 2
     assert {r.get("error") for r in report["batches"] if r["status"] != "completed"} == {
         "invalid_proposal_json", "response_incomplete"}
     retried, = [r for r in report["batches"] if len(r["attempts"]) > 1]
     assert [a["error"] for a in retried["attempts"]] == ["rate_limited", "remote_outcome_unknown", None]
+    instructions, = {request["instructions"] for request, _ in transport.calls}
+    assert "commenti editoriali: inglese." in instructions
+    hashes = {attempt["effective_instructions_sha256"]
+              for batch in report["batches"] for attempt in batch["attempts"]}
+    assert hashes == {sha256(instructions.encode()).hexdigest()}
     assert report["application"]["counts"] == {"applied": 1}
     assert report["unknown_cost_attempts"] == 2 and session.document_revision == 1
 

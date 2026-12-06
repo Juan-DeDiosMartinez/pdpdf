@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QMenu, QPlainT
                                QSizePolicy, QToolTip, QWidget)
 
 from ..app.document_session import DocumentSession, Lifecycle
+from ..app.localization import number
 from ..domain.annotation_commands import (CommandContext, CommandSource,
                                            CreateHighlight, CreateInk,
                                            CreateFreeText, DeleteAnnotation, MoveFreeText, MoveInk,
@@ -290,6 +291,7 @@ class PdfView(QAbstractScrollArea):
     editorial_requested = Signal(object)
     pen_state_changed = Signal()
     text_error = Signal(object)
+    status_text = Signal(str)
     inventory_annotation_selected = Signal(str)
     annotation_selection_cleared = Signal()
     annotation_page_selected = Signal(str)
@@ -1832,7 +1834,7 @@ class PdfView(QAbstractScrollArea):
         self._insert_context_menu = menu
         self._insert_context_menu_generation += 1
         generation = self._insert_context_menu_generation
-        action = menu.addAction("Inserisci testo")
+        action = menu.addAction(self.tr("Insert Text"))
         action.triggered.connect(self._begin_context_insert)
         menu.aboutToHide.connect(lambda: self._close_insert_context_menu(menu, generation))
         menu.popup(self.viewport().mapToGlobal(point))
@@ -1870,7 +1872,7 @@ class PdfView(QAbstractScrollArea):
         self._editing_editorial_kind = kind
         self._editing_editorial_target = target
         editor = _EditorialTextEditor(self.viewport())
-        editor.setAccessibleName("Testo correzione editoriale")
+        editor.setAccessibleName(self.tr("Editorial correction text"))
         editor.setPlainText(text)
         editor.confirmed.connect(self._confirm_editorial_editor)
         editor.cancelled.connect(self._cancel_editorial_editor)
@@ -2180,7 +2182,8 @@ class PdfView(QAbstractScrollArea):
             painter.fillRect(event.rect(), background)
             if self.error_message:
                 painter.setPen(QColor("white"))
-                painter.drawText(self.viewport().rect(), Qt.AlignmentFlag.AlignCenter, self.error_message)
+                painter.drawText(self.viewport().rect().adjusted(12, 0, -12, 0),
+                                 int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWordWrap), self.error_message)
                 return
             x, y = self._origin()
             visible = self.page_layout.visible(x, y, self.viewport().width(), self.viewport().height())
@@ -2222,10 +2225,11 @@ class PdfView(QAbstractScrollArea):
                     painter.restore()
                 if not painted:
                     painter.setPen(QColor("#686868"))
-                    message = (f"Impossibile visualizzare la pagina {index + 1}."
-                               if index in self.scheduler.errors else f"Pagina {index + 1}")
+                    pattern = (self.tr("Could not display page {page}.")
+                               if index in self.scheduler.errors else self.tr("Page {page}"))
+                    message = pattern.format(page=number(index + 1))
                     painter.drawText(rect.intersected(QRectF(self.viewport().rect())),
-                                     Qt.AlignmentFlag.AlignCenter, message)
+                                     int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWordWrap), message)
                 self._paint_overlays(painter, index)
             if self.page_layout.mode != LayoutMode.SINGLE:
                 self._paint_spread_seams(painter, visible, background)
@@ -2688,11 +2692,11 @@ class PdfView(QAbstractScrollArea):
         try:
             rich_text = self._editor_rich_text()
         except ValueError:
-            self.status_message("Il contenuto del testo non è valido.")
+            self.status_message(self.tr("The text is invalid."))
             self._text_editor.setFocus(Qt.FocusReason.OtherFocusReason)
             return False
         if not self._grow_active_editor_to_fit(rich_text):
-            self.status_message("Il testo non entra nello spazio disponibile della pagina.")
+            self.status_message(self.tr("The text does not fit in the available space on the page."))
             return False
         target = self._editing_target
         if target is None:
@@ -2708,7 +2712,7 @@ class PdfView(QAbstractScrollArea):
         else:
             model = self.session.annotations.get(annotation_id)
             if model is None:
-                self.status_message("Il riquadro non è più disponibile.")
+                self.status_message(self.tr("The text box is no longer available."))
                 return False
             command = (UpdateFreeText(context, model.annotation_id, target.page_index, text, style,
                                       rich_text) if isinstance(target, RectTarget)
@@ -2718,7 +2722,7 @@ class PdfView(QAbstractScrollArea):
         return self._queue_text_box(command, target, text, rich_text, style)
 
     def status_message(self, message: str) -> None:
-        self.text_error.emit(type("TextBoxMessage", (), {"message": message})())
+        self.status_text.emit(message)
 
     def _queue_text_box(self, command, target: RectTarget | CalloutTarget, text: str, rich_text: RichText,
                         style: FreeTextStyle, *, restore_editor: bool | None = None) -> bool:
@@ -2790,7 +2794,7 @@ class PdfView(QAbstractScrollArea):
             return
         summary = self.session.annotation_inventory.get(self.selected_inventory_id)
         if summary is None or not summary.capabilities.deletable:
-            self.status_message("Annotazione esterna non eliminabile in sicurezza.")
+            self.status_message(self.tr("The external annotation cannot be safely deleted."))
             return
         context = CommandContext.create(self.session.document_id, self.session.document_generation, CommandSource.UI)
         if summary.provenance == "app":
@@ -3140,10 +3144,10 @@ class PdfView(QAbstractScrollArea):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(rect)
             if summary.kind == "sticky_note":
-                painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "N")
+                painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.tr("N"))
             else:
                 painter.drawText(rect.adjusted(2, 2, -2, -2), Qt.AlignmentFlag.AlignTop |
-                                 Qt.AlignmentFlag.AlignLeft, summary.subtype or "Annotazione")
+                                 Qt.AlignmentFlag.AlignLeft, summary.subtype or self.tr("Annotation"))
             painter.restore()
         if selected and summary.kind != "sticky_note":
             painter.save()

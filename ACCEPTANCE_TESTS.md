@@ -1900,3 +1900,15 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
   collegamento e valori di integrazione disponibili verificati. Il
   collaudo runtime dello stabile resta a carico dell’utente.
   Vedere [M35.5](M35_5_REPORT.md).
+
+## M38 — Qualificazione della candidata Windows v0.21.0
+
+- **AT-M38-05 — Derivazione subito dopo il salvataggio (obbligatorio).**
+  Nella candidata Windows, aprire un PDF sintetico con correzioni native e
+  motivazioni. Modificare un’annotazione e salvare. Appena il salvataggio
+  termina, con la stessa scheda ancora aperta e senza riaprire il PDF,
+  usare **Dividi ed estrai pagine…**. Verificare che il derivato corrisponda
+  alla revisione appena salvata e conservi l’annotazione modificata, le
+  correzioni, le motivazioni, la geometria e il contenuto delle pagine.
+  Verificare che l’operazione lasci intatto il PDF salvato. Ripetere dopo
+  **Salva con nome** per coprire anche il cambio di destinazione.

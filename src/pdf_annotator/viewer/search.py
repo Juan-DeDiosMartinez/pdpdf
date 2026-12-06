@@ -121,7 +121,7 @@ class DocumentSearchController:
                     raise ValueError
                 self.adopted += 1
             except (KeyError, TypeError, ValueError):
-                self._failed(ErrorInfo("PROTOCOL_ERROR", "Risposta di ricerca non valida."))
+                self._failed(ErrorInfo("PROTOCOL_ERROR", "Risposta di ricerca non valida.", reason="search_response"))
                 return
         self._changed()
 

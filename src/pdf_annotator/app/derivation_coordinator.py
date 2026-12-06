@@ -99,7 +99,8 @@ class DerivationCoordinator(QObject):
                     file_key is not None and file_key == session.identity.file_key)
                 message = ("La destinazione coincide con il PDF sorgente." if source else
                            "Una destinazione è già aperta, riservata o ripetuta.")
-                self._finish(DerivationResult(error=ErrorInfo("DERIVE_TARGET_IN_USE", message)))
+                reason = "destination_is_source" if source else None
+                self._finish(DerivationResult(error=ErrorInfo("DERIVE_TARGET_IN_USE", message, reason=reason)))
                 return True
             paths.add(path_key)
             if file_key is not None:

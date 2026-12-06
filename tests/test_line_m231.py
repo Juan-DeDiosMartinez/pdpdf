@@ -180,10 +180,10 @@ def test_native_appearance_translation_and_missing_ap_are_read_only(line_source)
 @pytest.mark.parametrize("page,zoom,layout", [
     (0, 1.0, LayoutMode.SINGLE), (1, 1.5, LayoutMode.DOUBLE),
     (2, 4.0, LayoutMode.DOUBLE_COVER), (3, 8.0, LayoutMode.SINGLE)])
-def test_selection_drag_cancel_and_delete_ui(app, line_source, tmp_path, page, zoom, layout):
+def test_selection_drag_cancel_and_delete_ui(italian_window_options, line_source, tmp_path, page, zoom, layout):
     path = tmp_path / "ui-lines.pdf"
     shutil.copyfile(line_source, path)
-    window = MainWindow()
+    window = MainWindow(**italian_window_options)
     window.resize(1100, 900)
     window.show()
     try:

@@ -84,12 +84,14 @@ class StickyNoteReader(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 8, 10, 10)
         header = QHBoxLayout()
-        title = QLabel("Nota", self)
+        title = QLabel(self.tr("Note"), self)
         header.addWidget(title)
         header.addStretch()
         self.close_button = QToolButton(self)
         self.close_button.setText("×")
-        self.close_button.setAccessibleName("Chiudi nota")
+        close_label = self.tr("Close note")
+        self.close_button.setAccessibleName(close_label)
+        self.close_button.setToolTip(close_label)
         self.close_button.setFixedSize(24, 24)
         self.close_button.clicked.connect(self.dismiss)
         header.addWidget(self.close_button)
@@ -100,10 +102,10 @@ class StickyNoteReader(QFrame):
         self.author.setMaximumHeight(42)
         layout.addWidget(self.author)
         self.text = QPlainTextEdit(self)
-        self.text.setAccessibleName("Contenuto della nota")
+        self.text.setAccessibleName(self.tr("Note contents"))
         self.text.setReadOnly(True)
         self.text.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
-        self.text.setPlaceholderText("Nota senza contenuto.")
+        self.text.setPlaceholderText(self.tr("This note is empty."))
         layout.addWidget(self.text)
         self.hide()
 
@@ -116,7 +118,7 @@ class StickyNoteReader(QFrame):
         self._loaded = self._failed = False
         self.author.setText(summary.author or "")
         self.author.setVisible(bool(summary.author))
-        self.text.setPlainText("Caricamento contenuto…")
+        self.text.setPlainText(self.tr("Loading contents…"))
         self._position(summary)
         self.show()
         self.raise_()
@@ -181,7 +183,7 @@ class StickyNoteReader(QFrame):
         if (self.logical_id == logical_id
                 and self._generation == self.view.session.document_generation):
             self._failed = True
-            self.text.setPlainText("Impossibile caricare il contenuto della nota.")
+            self.text.setPlainText(self.tr("Could not load the note contents."))
 
     def eventFilter(self, watched, event) -> bool:
         if self.logical_id is None:

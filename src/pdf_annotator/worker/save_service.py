@@ -14,6 +14,12 @@ from .protocol import ErrorInfo
 from .save_validation import inspect_document, validate_candidate
 
 
+class _SaveConflict(FileExistsError):
+    def __init__(self, message: str, reason: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
 @dataclass(frozen=True)
 class SaveRequest:
     target: SaveTarget
@@ -76,12 +82,12 @@ def safe_save(doc: Any, source: FileIdentity, request: SaveRequest, *,
     try:
         phase_started = perf_counter()
         if identify_file(source.canonical_path) != source:
-            raise FileExistsError("Source changed externally")
+            raise _SaveConflict("Source changed externally", "save_source_changed")
         if identify_save_target(str(target)) != request.target:
-            raise FileExistsError("Destination changed externally")
+            raise _SaveConflict("Destination changed externally", "save_destination_changed")
         same_path = os.path.normcase(str(target)) == source.path_key
         if request.target.existing is not None and not same_path and not request.overwrite:
-            raise FileExistsError("Overwrite confirmation required")
+            raise _SaveConflict("Overwrite confirmation required", "save_overwrite_required")
         timing_ms["preflight"] = (perf_counter() - phase_started) * 1000
         phase = "write"
         candidate = _temporary(target, "candidate")
@@ -107,7 +113,7 @@ def safe_save(doc: Any, source: FileIdentity, request: SaveRequest, *,
         timing_ms.update(validation_timing)
         # Recheck after potentially slow validation and before acquiring backup.
         if identify_file(source.canonical_path) != source or identify_save_target(str(target)) != request.target:
-            raise FileExistsError("File changed during save")
+            raise _SaveConflict("File changed during save", "save_file_changed")
         if request.target.existing is not None:
             backup_started = perf_counter()
             backup = _temporary(target, "rollback")
@@ -115,7 +121,7 @@ def safe_save(doc: Any, source: FileIdentity, request: SaveRequest, *,
             _sync(backup)
             timing_ms["rollback_copy_fsync"] = (perf_counter() - backup_started) * 1000
         if identify_file(source.canonical_path) != source or identify_save_target(str(target)) != request.target:
-            raise FileExistsError("File changed during save")
+            raise _SaveConflict("File changed during save", "save_file_changed")
         phase = "replace"
         close_started = perf_counter()
         doc.close()
@@ -164,7 +170,9 @@ def safe_save(doc: Any, source: FileIdentity, request: SaveRequest, *,
                    if code == "SAVE_CONFLICT" else "Salvataggio non riuscito. Le modifiche restano da salvare.")
         if recovery_paths:
             message += " Copia di recupero: " + "; ".join(recovery_paths)
-        return SaveOutcome(doc, False, bool(payload["reopened"]), payload, ErrorInfo(code, message))
+        reason = exc.reason if isinstance(exc, _SaveConflict) else None
+        return SaveOutcome(doc, False, bool(payload["reopened"]), payload,
+                           ErrorInfo(code, message, reason=reason, recovery_paths=tuple(recovery_paths)))
     finally:
         cleanup_started = perf_counter()
         for path in (candidate, backup):

@@ -35,10 +35,10 @@ def note_pdf(tmp_path_factory):
 
 
 @pytest.fixture
-def opened_notes(app, note_pdf, tmp_path):
+def opened_notes(italian_window_options, note_pdf, tmp_path):
     path = tmp_path / "notes.pdf"
     path.write_bytes(note_pdf.read_bytes())
-    window = MainWindow()
+    window = MainWindow(**italian_window_options)
     window.resize(1050, 800)
     window.show()
     window.open_paths([str(path)])

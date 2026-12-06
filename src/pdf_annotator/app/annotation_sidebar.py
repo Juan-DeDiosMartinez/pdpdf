@@ -3,28 +3,53 @@
 from html import escape
 from math import ceil
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QPoint, QPointF, QRectF, QSize, QT_TRANSLATE_NOOP, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QTextLayout, QTextOption
 from PySide6.QtWidgets import (QDockWidget, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                                QPushButton, QSizePolicy, QStyle, QStyledItemDelegate, QTextEdit,
                                QToolButton, QWidget, QVBoxLayout)
 
 from .document_session import DocumentSession
+from .localization import number, pdf_date
 from .ui_chrome import COLORS
 from ..domain.results import HistoryDelta
 from ..domain.annotation_inventory import AnnotationSummary, is_attached_reply
 
 
 _LABELS = {
-    "ink": "Penna", "line": "Linea", "highlight": "Evidenziazione", "text_box": "Riquadro testo",
-    "callout": "Callout", "delete_text": "Elimina testo", "insert_text": "Inserisci testo",
-    "replace_text": "Sostituisci testo", "sticky_note": "Nota", "underline": "Sottolineatura",
-    "squiggly": "Sottolineatura ondulata", "strikeout": "Barrato",
+    "ink": QT_TRANSLATE_NOOP("AnnotationSidebar", "Pen"),
+    "line": QT_TRANSLATE_NOOP("AnnotationSidebar", "Line"),
+    "highlight": QT_TRANSLATE_NOOP("AnnotationSidebar", "Highlight"),
+    "text_box": QT_TRANSLATE_NOOP("AnnotationSidebar", "Text Box"),
+    "callout": QT_TRANSLATE_NOOP("AnnotationSidebar", "Callout"),
+    "delete_text": QT_TRANSLATE_NOOP("AnnotationSidebar", "Delete Text"),
+    "insert_text": QT_TRANSLATE_NOOP("AnnotationSidebar", "Insert Text"),
+    "replace_text": QT_TRANSLATE_NOOP("AnnotationSidebar", "Replace Text"),
+    "sticky_note": QT_TRANSLATE_NOOP("AnnotationSidebar", "Note"),
+    "underline": QT_TRANSLATE_NOOP("AnnotationSidebar", "Underline"),
+    "squiggly": QT_TRANSLATE_NOOP("AnnotationSidebar", "Squiggly Underline"),
+    "strikeout": QT_TRANSLATE_NOOP("AnnotationSidebar", "Strikethrough"),
 }
 
-_LINE_ENDS = ("Nessuna", "Quadrato", "Cerchio", "Rombo", "Freccia aperta",
-              "Freccia chiusa", "Barra", "Freccia aperta inversa",
-              "Freccia chiusa inversa", "Tratto obliquo")
+_LINE_ENDS = (
+    QT_TRANSLATE_NOOP("AnnotationSidebar", "None"),
+    QT_TRANSLATE_NOOP("AnnotationSidebar", "Square"),
+    QT_TRANSLATE_NOOP("AnnotationSidebar", "Circle"),
+    QT_TRANSLATE_NOOP("AnnotationSidebar", "Diamond"),
+    QT_TRANSLATE_NOOP("AnnotationSidebar", "Open Arrow"),
+    QT_TRANSLATE_NOOP("AnnotationSidebar", "Closed Arrow"),
+    QT_TRANSLATE_NOOP("AnnotationSidebar", "Butt"),
+    QT_TRANSLATE_NOOP("AnnotationSidebar", "Reverse Open Arrow"),
+    QT_TRANSLATE_NOOP("AnnotationSidebar", "Reverse Closed Arrow"),
+    QT_TRANSLATE_NOOP("AnnotationSidebar", "Slash"),
+)
+
+
+def annotation_kind_label(kind: str, subtype: str | None) -> str:
+    source = _LABELS.get(kind)
+    if source is not None:
+        return QCoreApplication.translate("AnnotationSidebar", source)
+    return subtype or QCoreApplication.translate("AnnotationSidebar", "Annotation")
 
 
 def _line_properties(summary: AnnotationSummary) -> str:
@@ -32,32 +57,38 @@ def _line_properties(summary: AnnotationSummary) -> str:
     fields = []
     if len(summary.geometry.line) == 2:
         a, b = summary.geometry.line
-        fields.append(f"Estremi (pt): ({a.x:g}, {a.y:g}) → ({b.x:g}, {b.y:g})")
+        fields.append(QCoreApplication.translate("AnnotationSidebar", "Endpoints (pt): ({x1}, {y1}) → ({x2}, {y2})")
+                      .format(x1=number(a.x), y1=number(a.y), x2=number(b.x), y2=number(b.y)))
     stroke = summary.style.get("stroke", [])
     if stroke:
-        space = {1: "grigio", 3: "RGB", 4: "CMYK"}.get(len(stroke), "nativo")
-        fields.append(f"Colore ({space}): " + ", ".join(f"{value:g}" for value in stroke))
+        spaces = {1: QCoreApplication.translate("AnnotationSidebar", "Grayscale"), 3: "RGB", 4: "CMYK"}
+        space = spaces.get(len(stroke), QCoreApplication.translate("AnnotationSidebar", "Native"))
+        fields.append(QCoreApplication.translate("AnnotationSidebar", "Color ({space}): {values}")
+                      .format(space=space, values="; ".join(number(value) for value in stroke)))
     width = summary.style.get("border", {}).get("width", -1)
     if width >= 0:
-        fields.append(f"Spessore: {width:g} pt")
+        fields.append(QCoreApplication.translate("AnnotationSidebar", "Width: {width} pt").format(width=number(width)))
     ends = summary.style.get("line_ends", [])
     if len(ends) == 2:
-        fields.append("Terminazioni: " + " → ".join(
-            _LINE_ENDS[end] if type(end) is int and 0 <= end < len(_LINE_ENDS) else str(end)
-            for end in ends))
+        labels = [QCoreApplication.translate("AnnotationSidebar", _LINE_ENDS[end])
+                  if type(end) is int and 0 <= end < len(_LINE_ENDS) else str(end) for end in ends]
+        fields.append(QCoreApplication.translate("AnnotationSidebar", "Line ends: {start} → {end}")
+                      .format(start=labels[0], end=labels[1]))
     if summary.created:
-        fields.append("Creato: " + summary.created)
+        fields.append(QCoreApplication.translate("AnnotationSidebar", "Created: {date}").format(date=pdf_date(summary.created)))
     if summary.modified:
-        fields.append("Modificato: " + summary.modified)
+        fields.append(QCoreApplication.translate("AnnotationSidebar", "Modified: {date}").format(date=pdf_date(summary.modified)))
     return "\n".join(fields)
 
 
 _REPLY_ISSUES = {
-    "missing_parent": "riferimento mancante", "invalid_irt": "riferimento non valido",
-    "cycle": "riferimento ciclico", "cross_page": "riferimento a un'altra pagina",
-    "unsupported_reply_type": "relazione non supportata",
-    "unreadable_parent": "annotazione principale non leggibile",
-    "unresolved_parent": "annotazione principale non risolvibile",
+    "missing_parent": QT_TRANSLATE_NOOP("AnnotationSidebar", "missing reference"),
+    "invalid_irt": QT_TRANSLATE_NOOP("AnnotationSidebar", "invalid reference"),
+    "cycle": QT_TRANSLATE_NOOP("AnnotationSidebar", "circular reference"),
+    "cross_page": QT_TRANSLATE_NOOP("AnnotationSidebar", "reference to another page"),
+    "unsupported_reply_type": QT_TRANSLATE_NOOP("AnnotationSidebar", "unsupported relationship"),
+    "unreadable_parent": QT_TRANSLATE_NOOP("AnnotationSidebar", "parent annotation could not be read"),
+    "unresolved_parent": QT_TRANSLATE_NOOP("AnnotationSidebar", "parent annotation could not be resolved"),
 }
 
 _PREVIEW = Qt.ItemDataRole.UserRole + 1
@@ -211,7 +242,8 @@ class AnnotationSidebar(QDockWidget):
     detail_requested = Signal(str)
 
     def __init__(self, parent=None) -> None:
-        super().__init__("Annotazioni", parent)
+        super().__init__(parent)
+        self.setWindowTitle(self.tr("Annotations"))
         self.setObjectName("annotation_sidebar")
         self.setAllowedAreas(Qt.DockWidgetArea.RightDockWidgetArea)
         self.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
@@ -341,14 +373,14 @@ class AnnotationSidebar(QDockWidget):
         title = QPushButton(item.text(), card)
         title.setFlat(True)
         title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        title.setToolTip("Vai all’annotazione")
+        title.setToolTip(QCoreApplication.translate("AnnotationSidebar", "Go to annotation"))
         title.clicked.connect(lambda: self.annotation_activated.emit(item.data(Qt.ItemDataRole.UserRole)))
         header.addWidget(title, 1)
         collapse = QToolButton(card)
         collapse.setAutoRaise(True)
         collapse.setArrowType(Qt.ArrowType.UpArrow)
-        collapse.setAccessibleName("Comprimi annotazione")
-        collapse.setToolTip("Comprimi annotazione")
+        collapse.setAccessibleName(QCoreApplication.translate("AnnotationSidebar", "Collapse annotation"))
+        collapse.setToolTip(QCoreApplication.translate("AnnotationSidebar", "Collapse annotation"))
         collapse.clicked.connect(lambda: self._toggle_card(item))
         header.addWidget(collapse)
         layout.addLayout(header)
@@ -406,28 +438,31 @@ class AnnotationSidebar(QDockWidget):
             if detail is not None:
                 return detail.contents
             if target_id in session.annotation_detail_errors:
-                return "Impossibile caricare il contenuto dell'annotazione."
+                return self.tr("Could not load the annotation contents.")
             if target_id in session.annotation_inventory:
                 pending.append(target_id)
-                return "Caricamento contenuto…"
-            return "Caricamento contenuto…" if not session.inventory_complete else "Risposta non disponibile."
+                return self.tr("Loading contents…")
+            return self.tr("Loading contents…") if not session.inventory_complete else self.tr("Reply unavailable.")
 
         text = contents(logical_id)
         if summary.reply_ids:
-            label = ("Contenuto editoriale" if summary.kind in ("delete_text", "insert_text", "replace_text")
-                     else "Contenuto annotazione")
-            text = label + "\n" + text + "\n\nMotivazioni / risposte"
-            for number, reply_id in enumerate(summary.reply_ids, 1):
+            label = (self.tr("Editorial Content") if summary.kind in ("delete_text", "insert_text", "replace_text")
+                     else self.tr("Annotation Contents"))
+            text = self.tr("{label}\n{contents}\n\nRationales / replies").format(label=label, contents=text)
+            for index, reply_id in enumerate(summary.reply_ids, 1):
                 reply = session.annotation_inventory.get(reply_id)
-                author = reply.author if reply is not None and reply.author else "Autore non indicato"
-                text += f"\n\n{number}. {author}\n{contents(reply_id)}"
+                author = reply.author if reply is not None and reply.author else self.tr("Unknown author")
+                text += self.tr("\n\n{index}. {author}\n{contents}").format(
+                    index=number(index), author=author, contents=contents(reply_id))
         elif summary.reply is not None and summary.reply.status != "linked":
-            text += "\n\nRisposta non associata: " + _REPLY_ISSUES.get(summary.reply.status, "riferimento non risolvibile")
+            source = _REPLY_ISSUES.get(summary.reply.status)
+            reason = self.tr(source) if source is not None else self.tr("reference could not be resolved")
+            text = self.tr("{contents}\n\nUnlinked reply: {reason}").format(contents=text, reason=reason)
         if summary.kind == "line":
             text += "\n\n" + _line_properties(summary)
             detail = session.annotation_details.get(logical_id)
             if detail is not None and detail.subject:
-                text += "\nOggetto: " + detail.subject
+                text = self.tr("{contents}\nSubject: {subject}").format(contents=text, subject=detail.subject)
         # Avoid resetting the selection/scroll position when an unrelated read completes.
         if self.detail.toPlainText() != text:
             self.detail.setPlainText(text)
@@ -483,13 +518,14 @@ class AnnotationSidebar(QDockWidget):
 
     @staticmethod
     def _make_item(summary) -> QListWidgetItem:
-        label = _LABELS.get(summary.kind, summary.subtype or "Annotazione")
-        item = QListWidgetItem(f"{label} · p. {summary.page_index + 1}")
+        label = annotation_kind_label(summary.kind, summary.subtype)
+        title = QCoreApplication.translate("AnnotationSidebar", "{label} · p. {page}")
+        item = QListWidgetItem(title.format(label=label, page=number(summary.page_index + 1)))
         item.setData(Qt.ItemDataRole.UserRole, summary.logical_id)
         item.setData(_PREVIEW, summary.preview)
         if summary.author:
             item.setData(_AUTHOR, " ".join(summary.author.splitlines()).strip() or None)
-        item.setToolTip("Espandi per leggere il contenuto completo")
+        item.setToolTip(QCoreApplication.translate("AnnotationSidebar", "Expand to read the full contents"))
         return item
 
     @staticmethod

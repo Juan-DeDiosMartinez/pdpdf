@@ -59,9 +59,9 @@ class WindowChrome(QObject):
         # Keep an empty 32 px drag strip even when many tabs fill the row.
         layout.setContentsMargins(36, 0, 0, 0)
         layout.setSpacing(2)
-        self.minimize_button = self._button("minimize", "Riduci a icona")
-        self.maximize_button = self._button("maximize", "Ingrandisci")
-        self.close_button = self._button("close", "Chiudi")
+        self.minimize_button = self._button("minimize", self.tr("Minimize"))
+        self.maximize_button = self._button("maximize", self.tr("Maximize"))
+        self.close_button = self._button("close", self.tr("Close"))
         self.close_button.setObjectName("windowCloseButton")
         for button in (self.minimize_button, self.maximize_button, self.close_button):
             layout.addWidget(button)
@@ -108,7 +108,7 @@ class WindowChrome(QObject):
     def _sync_window_state(self) -> None:
         maximized = self.window.isMaximized()
         self.maximize_button.setIcon(icon("restore" if maximized else "maximize", color=CHROME.primary))
-        name = "Ripristina" if maximized else "Ingrandisci"
+        name = self.tr("Restore") if maximized else self.tr("Maximize")
         self.maximize_button.setToolTip(name)
         self.maximize_button.setAccessibleName(name)
         border = 0 if maximized or self.window.isFullScreen() else self.RESIZE_BORDER

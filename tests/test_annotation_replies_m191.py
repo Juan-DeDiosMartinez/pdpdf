@@ -41,13 +41,13 @@ def enriched(tmp_path_factory, m19_samples):
 
 
 @pytest.fixture
-def opened(app, tmp_path, enriched, request, m19_samples):
+def opened(italian_window_options, tmp_path, enriched, request, m19_samples):
     path = tmp_path / "copy.pdf"
     if getattr(request, "param", None) == "clean":
         fixture_command("clean", path, m19_samples / "m19_motivated_corrections.pdf")
     else:
         path.write_bytes(enriched.read_bytes())
-    window = MainWindow()
+    window = MainWindow(**italian_window_options)
     window.resize(1050, 800)
     window.show()
     window.open_paths([str(path)])

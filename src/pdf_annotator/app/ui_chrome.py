@@ -4,13 +4,40 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPointF, QRect, QRectF, QSize, QT_TRANSLATE_NOOP, Qt
 from PySide6.QtGui import (QAction, QColor, QIcon, QPainter, QPainterPath, QPen,
                            QPixmap)
 from PySide6.QtWidgets import (QAbstractButton, QGridLayout, QMenu, QStyle, QStyleOptionToolButton,
                                QStylePainter, QTabBar, QToolButton, QWidget, QWidgetAction)
 
 from ..domain.styles import RgbColor
+
+
+_COLOR_NAMES = {
+    "black": QT_TRANSLATE_NOOP("Colors", "Black"),
+    "red": QT_TRANSLATE_NOOP("Colors", "Red"),
+    "orange": QT_TRANSLATE_NOOP("Colors", "Orange"),
+    "gold": QT_TRANSLATE_NOOP("Colors", "Gold"),
+    "green": QT_TRANSLATE_NOOP("Colors", "Green"),
+    "blue": QT_TRANSLATE_NOOP("Colors", "Blue"),
+    "purple": QT_TRANSLATE_NOOP("Colors", "Purple"),
+    "gray": QT_TRANSLATE_NOOP("Colors", "Gray"),
+    "transparent": QT_TRANSLATE_NOOP("Colors", "Transparent"),
+    "white": QT_TRANSLATE_NOOP("Colors", "White"),
+    "pale-yellow": QT_TRANSLATE_NOOP("Colors", "Pale Yellow"),
+    "pale-pink": QT_TRANSLATE_NOOP("Colors", "Pale Pink"),
+    "pale-green": QT_TRANSLATE_NOOP("Colors", "Pale Green"),
+    "pale-blue": QT_TRANSLATE_NOOP("Colors", "Pale Blue"),
+    "Giallo": QT_TRANSLATE_NOOP("Colors", "Yellow"),
+    "Verde": QT_TRANSLATE_NOOP("Colors", "Green"),
+    "Azzurro": QT_TRANSLATE_NOOP("Colors", "Light Blue"),
+    "Rosa": QT_TRANSLATE_NOOP("Colors", "Pink"),
+    "Viola": QT_TRANSLATE_NOOP("Colors", "Purple"),
+}
+
+
+def color_name(preset: str) -> str:
+    return QCoreApplication.translate("Colors", _COLOR_NAMES[preset])
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +87,9 @@ class DocumentTabBar(QTabBar):
             button = self.tabButton(index, side)
             if isinstance(button, QAbstractButton):
                 button.setFixedSize(22, 22)
-                button.setAccessibleName("Chiudi scheda")
+                label = self.tr("Close tab")
+                button.setAccessibleName(label)
+                button.setToolTip(label)
                 button.installEventFilter(self)
 
     def eventFilter(self, watched, event) -> bool:
@@ -489,7 +518,7 @@ def configure_swatch_menu(menu: QMenu, entries: tuple[tuple[str, RgbColor | None
     icon_for_role = {"stroke": stroke_swatch_icon, "fill": fill_swatch_icon,
                      "border": border_swatch_icon,
                      "text": text_color_icon}[role]
-    for index, (name, color, action) in enumerate(entries):
+    for index, (_name, color, action) in enumerate(entries):
         swatch = icon_for_role(color)
         # QToolButton mirrors its default QAction. Keeping the swatch on the
         # QAction avoids a later action-state update restoring an empty icon.
@@ -501,7 +530,8 @@ def configure_swatch_menu(menu: QMenu, entries: tuple[tuple[str, RgbColor | None
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         button.setFixedSize(QSize(28, 28))
         button.setIconSize(QSize(20, 20))
-        button.setToolTip(name.replace("-", " ").capitalize())
+        button.setToolTip(action.text())
+        button.setAccessibleName(action.text())
         button.setDefaultAction(action)
         layout.addWidget(button, index // 4, index % 4)
     container = QWidgetAction(menu)

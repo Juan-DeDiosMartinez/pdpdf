@@ -19,9 +19,10 @@ if TYPE_CHECKING:
 
 
 class DeriveError(ValueError):
-    def __init__(self, code: str, message: str, paths: tuple[str, ...] = ()) -> None:
+    def __init__(self, code: str, message: str, paths: tuple[str, ...] = (), *, reason: str | None = None) -> None:
         super().__init__(message)
         self.code, self.paths = code, paths
+        self.reason = reason
 
 
 def _install(candidate: Path, target: Path) -> None:
@@ -110,7 +111,7 @@ def _plan(data: dict, count: int, revision: int,
             or type(data["overwrite"]) is not bool or type(data["revision"]) is not int):
         raise ValueError("Invalid request")
     if data["revision"] != revision:
-        raise DeriveError("DERIVE_STALE_REVISION", "La revisione del PDF sorgente è cambiata.")
+        raise DeriveError("DERIVE_STALE_REVISION", "La revisione del PDF sorgente è cambiata.", reason="derive_source_revision")
     groups = _page_groups(data["mode"], data["indices"], count)
     if len(data["targets"]) != len(groups):
         raise ValueError("Wrong destination count")
@@ -200,9 +201,9 @@ def derive_documents(doc: "pymupdf.Document", source: FileIdentity, revision: in
         if isinstance(exc, DeriveError):
             issue = exc
         elif isinstance(exc, UnsupportedStructure):
-            issue = DeriveError("DERIVE_UNSUPPORTED", str(exc))
+            issue = DeriveError("DERIVE_UNSUPPORTED", str(exc), reason=exc.reason)
         elif isinstance(exc, DerivativeValidationError):
-            issue = DeriveError("DERIVE_FAILED", str(exc))
+            issue = DeriveError("DERIVE_FAILED", str(exc), reason=exc.reason)
         elif isinstance(exc, (FileExistsError, FileNotFoundError)):
             issue = DeriveError("DERIVE_CONFLICT", "Origine o destinazione cambiata, non valida o in uso.")
         elif isinstance(exc, PermissionError):

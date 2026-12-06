@@ -10,7 +10,7 @@ from ..domain.targets import RectTarget
 from .annotation_dispatch import AppliedMutation
 
 NOTE_SIZE = 16.0  # MuPDF 1.28.2 /Text icons have a fixed 16 pt footprint.
-NOTE_AUTHOR = "Revisione IA"
+NOTE_AUTHOR = "pdpdf AI"
 
 
 def note_target(page, point: PdfPoint) -> RectTarget:

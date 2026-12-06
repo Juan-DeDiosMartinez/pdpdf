@@ -4,7 +4,8 @@ from bisect import bisect_left
 from dataclasses import dataclass
 from math import trunc
 
-from PySide6.QtCore import QAbstractListModel, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QRect, QSize, Qt
+from PySide6.QtCore import (QAbstractListModel, QCoreApplication, QItemSelection, QItemSelectionModel,
+                            QModelIndex, QPoint, QRect, QSize, Qt)
 from PySide6.QtGui import QColor, QPainter, QPen, QWheelEvent
 from PySide6.QtWidgets import (
     QListView, QStyle, QStyledItemDelegate,
@@ -14,6 +15,7 @@ from ..viewer.raster_cache import RasterCache, RenderKey
 from ..viewer.raster_image import adopt_rgb
 from ..worker.protocol import Operation, THUMBNAIL_BYTES
 from .document_session import DocumentSession, Lifecycle
+from .localization import number
 from .ui_chrome import COLORS
 
 CARD = QSize(190, 239)
@@ -40,12 +42,15 @@ class PageList(QAbstractListModel):
         label = self.labels.get(page)
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.AccessibleTextRole,
                     Qt.ItemDataRole.ToolTipRole):
-            return f"Pagina {page + 1}" + (f" · Etichetta {label}" if label else "")
+            if label:
+                return QCoreApplication.translate("PagePreviews", "Page {page} · Label {label}").format(
+                    page=number(page + 1), label=label)
+            return QCoreApplication.translate("PagePreviews", "Page {page}").format(page=number(page + 1))
         if role == Qt.ItemDataRole.AccessibleDescriptionRole and self.split:
             group = bisect_left(self.breaks, page) + 1
             if page in self.breaks:
-                return f"PDF {group}. Dividi dopo questa pagina."
-            return f"PDF {group}."
+                return QCoreApplication.translate("PagePreviews", "PDF {group}. Split after this page.").format(group=number(group))
+            return QCoreApplication.translate("PagePreviews", "PDF {group}.").format(group=number(group))
         return None
 
 
@@ -55,7 +60,7 @@ class PageGrid(QListView):
         self.pages = PageList(session.page_count, self)
         self.setModel(self.pages)
         self.setObjectName("derivationPages")
-        self.setAccessibleName("Miniature delle pagine")
+        self.setAccessibleName(QCoreApplication.translate("PagePreviews", "Page thumbnails"))
         self.setViewMode(QListView.ViewMode.IconMode)
         self.setMovement(QListView.Movement.Static)
         self.setResizeMode(QListView.ResizeMode.Adjust)
@@ -160,7 +165,7 @@ class PageCard(QStyledItemDelegate):
         if grid.pages.split and grid.pages.breaks:
             painter.setPen(accent if trailing_break else QColor(COLORS.secondary))
             painter.drawText(card.adjusted(9, 2, -9, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft,
-                             f"PDF {group + 1}")
+                             QCoreApplication.translate("PagePreviews", "PDF {group}").format(group=number(group + 1)))
         top = card.top() + 21
         target = QRect(card.center().x() - IMAGE_BOX.width() // 2, top, IMAGE_BOX.width(), IMAGE_BOX.height())
         width, height = grid.preview.session.pages[page].displayed_size
@@ -179,14 +184,15 @@ class PageCard(QStyledItemDelegate):
                 if page in grid.preview.errors:
                     painter.setPen(QColor(COLORS.secondary))
                     painter.drawText(target, int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWordWrap),
-                                     "Miniatura non disponibile")
+                                     QCoreApplication.translate("PagePreviews", "Thumbnail unavailable"))
         painter.setPen(QColor(COLORS.primary))
         align = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
-        painter.drawText(QRect(card.left(), top + 139, card.width(), 21), align, f"Pagina {page + 1}")
+        page_text = QCoreApplication.translate("PagePreviews", "Page {page}").format(page=number(page + 1))
+        painter.drawText(QRect(card.left(), top + 139, card.width(), 21), align, page_text)
         label = grid.pages.labels.get(page)
         if label:
-            label_text = option.fontMetrics.elidedText(f"Etichetta {label}", Qt.TextElideMode.ElideRight,
-                                                       card.width() - 12)
+            label_text = QCoreApplication.translate("PagePreviews", "Label {label}").format(label=label)
+            label_text = option.fontMetrics.elidedText(label_text, Qt.TextElideMode.ElideRight, card.width() - 12)
             painter.setPen(QColor(COLORS.secondary))
             painter.drawText(QRect(card.left(), top + 159, card.width(), 16), align, label_text)
         if grid.pages.split and page < grid.pages.count - 1:
@@ -202,7 +208,7 @@ class PageCard(QStyledItemDelegate):
             painter.drawText(QRect(x + 18, card.bottom() - 34, card.width() - 29, 32),
                              int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
                              | int(Qt.TextFlag.TextWordWrap),
-                             "Dividi dopo questa pagina")
+                             QCoreApplication.translate("PagePreviews", "Split after this page"))
         if option.state & QStyle.StateFlag.State_HasFocus:
             painter.setPen(accent)
             painter.setBrush(Qt.BrushStyle.NoBrush)

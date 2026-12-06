@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtCore import QCoreApplication
 from PySide6.QtGui import QFont, QFontDatabase, QFontInfo
 
 
@@ -23,9 +24,9 @@ def ensure_canonical_editor_fonts() -> None:
     for filename in _FILES:
         path = _FONT_DIR / filename
         if not path.is_file() or QFontDatabase.addApplicationFont(str(path)) < 0:
-            raise RuntimeError("I font editoriali integrati non sono disponibili.")
+            raise RuntimeError(QCoreApplication.translate("Bootstrap", "The bundled editorial fonts are unavailable."))
     for family in _FAMILIES:
         info = QFontInfo(QFont(family))
         if info.family() != family:
-            raise RuntimeError("Qt non ha risolto il font editoriale richiesto.")
+            raise RuntimeError(QCoreApplication.translate("Bootstrap", "Qt could not load the requested editorial font."))
     _loaded = True

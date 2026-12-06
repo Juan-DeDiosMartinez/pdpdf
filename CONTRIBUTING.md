@@ -5,7 +5,7 @@
 Usa le issue del repository pubblico. Indica la
 versione di pdpdf, il sistema Windows, i passi per riprodurre il problema,
 il risultato atteso e quello osservato. Per problemi grafici può essere utile
-indicare la scala dello schermo e il layout del documento. [Issue GitHub](https://github.com/Juan-DeDiosMartinez/fuPDF/issues)
+indicare la scala dello schermo e il layout del documento. [Issue GitHub](https://github.com/Juan-DeDiosMartinez/pdpdf/issues)
 
 Usa un PDF sintetico e controlla testo, annotazioni, metadati, allegati e
 screenshot prima di pubblicarli. Invia solo le righe di log pertinenti,
@@ -38,6 +38,43 @@ git diff --check
 Per la revisione con IA, usa le fixture e i trasporti simulati dei test. Per
 l'interoperabilità Adobe, segui la [procedura delle fixture PDF](tests/manual/public_pdf_fixtures.md)
 e indica quali gate sono stati eseguiti.
+
+## Cataloghi di traduzione
+
+Usa i tool Linguist della `.venv` con il PySide6 fissato da `pyproject.toml`.
+Dalla radice del repository, estrai e aggiorna le sorgenti TS. Completa le
+voci nel TS e poi compila e verifica i QM.
+
+~~~powershell
+$python = '.\.venv\Scripts\python.exe'
+& $python packaging/translations.py update
+& .\.venv\Scripts\pyside6-linguist.exe src/pdf_annotator/translations/pdpdf_it.ts
+& $python packaging/translations.py compile
+& $python packaging/translations.py check
+~~~
+
+Per il testo dell’interfaccia usa letterali inglesi con `self.tr` nel widget
+o `QCoreApplication.translate` con un contesto esplicito nelle funzioni.
+Per un plurale nei widget usa `self.tr("Pages: {count}", None, count)` e
+passa `number(count)` alla sostituzione del placeholder. Qt seleziona la
+forma plurale e `number` usa la locale della sessione UI.
+Per gli argomenti usa nomi come `{language}` e applica `.format()` dopo
+il lookup. Format specifier e conversioni vanno gestiti prima di passare
+i valori alla stringa. Codici, nomi propri e dati del PDF si passano come
+valori. Qt genera il TS inglese per le sole voci plurali.
+
+`check` riestrae in una copia temporanea, confronta i TS normalizzando i
+fine riga, verifica voci, placeholder, forme plurali e markup e ricompila i QM.
+I QM risultanti devono coincidere byte per byte con quelli del checkout.
+Includi TS e QM aggiornati nelle modifiche ai cataloghi. L’avvio usa i QM
+presenti nella directory del package anche quando parte da un’altra cartella.
+
+Per aggiungere una lingua, registra nome autografo e locale di riferimento
+in `app/localization.py` e il numero di forme plurali in
+`packaging/translations.py`. Esegui `update`, completa il nuovo TS e usa
+`compile` e `check`. Verifica il catalogo `qtbase_<codice>.qm` della
+versione Qt distribuita. Le opzioni del menu vengono dal registro.
+I test mirati e le istruzioni di collaudo sono nel [report M39.2](M39_2_REPORT.md).
 
 ## Suite automatica completa
 

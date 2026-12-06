@@ -1,6 +1,8 @@
 # pdpdf v0.21.0
 
-**Windows x64 portable candidate, pending manual qualification.** See [published releases](https://github.com/Juan-DeDiosMartinez/pdpdf/releases) for public downloads.
+This is the first multilingual release of pdpdf. The Windows x64 portable
+package passed manual qualification. The release tag identifies the exact
+source commit used to build the tested package.
 
 ## New in this release
 
@@ -26,5 +28,7 @@ sends the material described in the [privacy notice](PRIVACY.md) and can
 incur API charges.
 
 Keep the complete portable folder together, including `_internal`.
+The executable is unsigned and requires the Microsoft Visual C++ x64
+Redistributable. Verify the ZIP downloads with `SHA256SUMS.txt`.
 See the [Windows portable instructions](packaging/windows/WINDOWS-PORTABLE.md)
 and [README](README.md) for runtime requirements and usage.

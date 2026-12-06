@@ -1913,6 +1913,9 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
   Verificare che l’operazione lasci intatto il PDF salvato. Ripetere dopo
   **Salva con nome** per coprire anche il cambio di destinazione.
 
+  **PASS sulla candidata pdpdf v0.21.0**, come da conferma utente del
+  collaudo M40.2 prima della pubblicazione. [Rapporto M40.2](M40_2_REPORT.md)
+
 ## M39 — Internazionalizzazione
 
 | Verifica | Evidenza acquisita |
@@ -1936,3 +1939,11 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
   bundle, avvio portabile offline in italiano e inglese, AT-M38-05, verifiche
   Adobe applicabili e integrità degli artefatti di distribuzione.
   [Risultati e comando strict](M40_1_REPORT.md)
+
+## M40.2 — Candidata pdpdf v0.21.0
+
+- **AT-RC-01 PASS.** Verificati PE, cataloghi, prompt, integrità degli ZIP
+  e provenienza dal commit compilato.
+- **AT-RC-02–04, AT-I18N-09 sulla candidata e AT-M38-05 PASS.**
+  Collaudo manuale della candidata confermato dall’utente all’avvio
+  di M40.3. [Rapporto M40.2](M40_2_REPORT.md)

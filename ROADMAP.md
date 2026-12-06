@@ -1172,4 +1172,6 @@ Preparazione della variante portabile Windowed, con CRT Microsoft di
 sistema. La suite strict di M40.1 ha riportato 1.822 passati, 2 falliti
 e 1 skip storico, con tutti i 37 test del motore PDF passati. Le prove
 corrette in M40.1a sono passate nei test mirati successivi.
-La qualificazione manuale della candidata include AT-M38-05.
+L’utente ha confermato il PASS della qualificazione manuale della
+candidata, inclusa la derivazione dopo il salvataggio prevista da
+AT-M38-05. [Rapporto M40.2](M40_2_REPORT.md)

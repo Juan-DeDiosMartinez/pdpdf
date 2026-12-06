@@ -21,10 +21,11 @@ preserving the original page text.
 
 ## Download and run on Windows
 
-See [published releases](https://github.com/Juan-DeDiosMartinez/pdpdf/releases).
+[Download pdpdf v0.21.0 for Windows x64](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/download/v0.21.0/pdpdf-0.21.0-windows-x64.zip) ·
+[Release notes and checksums](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.21.0)
+
 The historical [fuPDF v0.20.1 release](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.20.1)
-uses the original archive and executable names. The
-[v0.21.0 candidate notes](RELEASE_NOTES_0_21_0.md) describe the upcoming release.
+uses the original archive and executable names.
 
 Windows 11 x64 is the reference platform. Historical Windows 10 coverage is
 documented in the [Windows qualification guide](tests/manual/windows_release_qualification.md).

@@ -155,9 +155,22 @@ def test_reject_other_annotation_types_and_locked_highlight(color_session):
     assert session.document_revision == 0
 
 
-def test_context_palette_presets_selection_custom_and_tabs(app, tmp_path, pdf_fixture_copy, highlight_source):
+@pytest.mark.parametrize(
+    ("localized_window_options", "color_labels", "custom_tooltip", "preset_tooltip"),
+    [
+        ("it", ["Giallo", "Verde", "Azzurro", "Rosa", "Viola"],
+         "Evidenzia — colore personalizzato", "Evidenzia — scegli colore dalla freccia"),
+        ("en", ["Yellow", "Green", "Light Blue", "Pink", "Purple"],
+         "Highlight with a custom color", "Highlight. Choose a color using the arrow."),
+    ],
+    indirect=["localized_window_options"],
+    ids=["it", "en"],
+)
+def test_context_palette_presets_selection_custom_and_tabs(
+    localized_window_options, color_labels, custom_tooltip, preset_tooltip, tmp_path, pdf_fixture_copy, highlight_source,
+):
     path = pdf_fixture_copy(tmp_path / "selection.pdf")
-    window = MainWindow()
+    window = MainWindow(**localized_window_options)
     window.resize(1100, 750)
     window.show()
     try:
@@ -171,7 +184,7 @@ def test_context_palette_presets_selection_custom_and_tabs(app, tmp_path, pdf_fi
         menu = window.highlight_color_menu
         assert len(menu.actions()) == 5
         swatches = [row.defaultWidget() for row in menu.actions()]
-        assert [swatch.accessibleName() for swatch in swatches] == [name for name, _ in HIGHLIGHT_COLOR_PRESETS]
+        assert [swatch.accessibleName() for swatch in swatches] == color_labels
         assert all(swatch.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly for swatch in swatches)
         assert all(swatch.toolTip() == swatch.accessibleName() for swatch in swatches)
         shown = QSignalSpy(menu.aboutToShow)
@@ -212,7 +225,7 @@ def test_context_palette_presets_selection_custom_and_tabs(app, tmp_path, pdf_fi
         summary = next(row for row in external.annotation_inventory.values() if row.native_name == "custom")
         external_view.select_inventory_annotation(summary.logical_id, reveal=True)
         window._update_zoom_controls()
-        assert window.pdf_text_bar.isVisible() and "personalizzato" in window.context_highlight_button.toolTip()
+        assert window.pdf_text_bar.isVisible() and window.context_highlight_button.toolTip() == custom_tooltip
         assert all(not button.isChecked() for button in window.highlight_color_actions.values())
         assert external.document_revision == 0
         mapper = external_view.coordinate_mapper(summary.page_index)
@@ -229,7 +242,7 @@ def test_context_palette_presets_selection_custom_and_tabs(app, tmp_path, pdf_fi
         original_pixel = highlight_pixel()
         window.highlight_color_actions["Azzurro"].trigger()
         wait_until(lambda: external.document_revision == 1)
-        assert "personalizzato" not in window.context_highlight_button.toolTip()
+        assert window.context_highlight_button.toolTip() == preset_tooltip
         changed_pixel = highlight_pixel()
         assert changed_pixel != original_pixel
         assert changed_pixel.blue() > original_pixel.blue()

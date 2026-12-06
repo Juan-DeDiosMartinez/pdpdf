@@ -19,11 +19,11 @@ from tests.test_save_m15 import ink, submit
 
 
 @pytest.fixture
-def chrome_window(tmp_path: Path, app, pdf_fixture_copy):
+def chrome_window(tmp_path: Path, localized_window_options, pdf_fixture_copy):
     first, second = tmp_path / "chrome-a.pdf", tmp_path / "chrome-b.pdf"
     pdf_fixture_copy(first)
     pdf_fixture_copy(second)
-    window = MainWindow()
+    window = MainWindow(**localized_window_options)
     window.resize(1000, 720)
     window.show()
     yield window, first, second
@@ -101,7 +101,7 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
     assert abs(menu_center - tab_center) <= 2
     assert view.mapTo(window, QPoint()).y() >= tab_bar.mapTo(window, QPoint()).y() + tab_bar.height()
     assert window.annotation_palette.isVisible()
-    assert window.page_count_label.text() == f"Pages: {session.page_count}"
+    assert window.page_count_label.text() == f"{session.page_count} pages"
     assert window.manager.request_close(session.document_id)
     wait_until(lambda: window.tabs.count() == 0)
     assert window.page_count_label.text() == ""

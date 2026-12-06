@@ -33,8 +33,8 @@ def test_m15_ui_collection_does_not_import_pymupdf() -> None:
 
 
 @pytest.fixture
-def window(app):
-    window = MainWindow()
+def window(localized_window_options):
+    window = MainWindow(**localized_window_options)
     window.show()
     yield window
     wait_until(lambda: not any(s.saving for s in window.manager.sessions.values()), timeout=180)

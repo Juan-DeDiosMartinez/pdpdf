@@ -18,10 +18,10 @@ from tests.test_m6_viewer import _open
 
 
 @pytest.fixture
-def polished_window(tmp_path: Path, app, pdf_fixture_copy):
+def polished_window(tmp_path: Path, localized_window_options, pdf_fixture_copy):
     path = tmp_path / "polish.pdf"
     pdf_fixture_copy(path)
-    window = MainWindow()
+    window = MainWindow(**localized_window_options)
     window.resize(900, 700)
     window.show()
     yield window, path

@@ -309,8 +309,14 @@ def test_unverified_mixed_graph_never_deletes(manager, saved_group, tmp_path, mo
     assert inspect(output)["annotations"] == before["annotations"]
 
 
-def test_sidebar_immediate_copy_and_redo_no_native_alias_leak(app, source):
-    window = MainWindow()
+@pytest.mark.parametrize(
+    ("localized_window_options", "heading"),
+    [("it", "Contenuto editoriale"), ("en", "Editorial Content")],
+    indirect=["localized_window_options"],
+    ids=["it", "en"],
+)
+def test_sidebar_immediate_copy_and_redo_no_native_alias_leak(localized_window_options, heading, source):
+    window = MainWindow(**localized_window_options)
     window.resize(1050, 800)
     window.show()
     try:
@@ -335,7 +341,7 @@ def test_sidebar_immediate_copy_and_redo_no_native_alias_leak(app, source):
             assert detail.isVisible() and detail.parentWidget() is sidebar.list.itemWidget(sidebar.list.currentItem())
             assert parent.author == META.author
             assert detail.parentWidget().findChild(QLabel, "annotation_author").text() == META.author
-            assert detail.toPlainText().startswith("Contenuto editoriale\nè\n")
+            assert detail.toPlainText().startswith(f"{heading}\nè\n")
             assert detail.isReadOnly() and META.author in detail.toPlainText()
             detail.selectAll()
             QTest.keySequence(detail, QKeySequence.StandardKey.Copy)

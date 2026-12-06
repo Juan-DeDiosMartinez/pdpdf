@@ -91,14 +91,96 @@ if ($pdpdfStrictExit -ne 0) { throw "Suite strict fallita, codice $pdpdfStrictEx
 
 ## Verifiche residue e stato Git
 
-- Eseguire la suite strict completa, qualificare la candidata portabile
+- Ripetere la suite strict completa dopo M40.1a e qualificare la candidata portabile
   su Windows e controllare il caricamento offline dei cataloghi Qt e
   applicativi. Completare AT-M38-05, i casi Adobe applicabili e la
   qualificazione sistematica del corpus multilingue proposta in M39.4c.
 - Preparare il pacchetto v0.21.0 e verificare versione, contenuto, archivi
   sorgente, SHA-256 e collegamenti agli asset prima della pubblicazione.
-- In M40.1 suite completa, avvio dell’interfaccia, API reali, build EXE,
-  pubblicazione, push e merge sono **NOT RUN**.
+- Nella sessione assistita M40.1, suite completa, avvio dell’interfaccia,
+  API reali, build EXE, pubblicazione, push e merge sono **NOT RUN**.
+  Il successivo esito strict eseguito dall’utente è riportato qui sotto.
 - L’indice Git è vuoto dopo i commit locali. Nel working tree restano
   i due report non tracciati preesistenti `M36_1_REPORT.md` e
   `M37_3A_REPORT.md`.
+
+## M40.1a — Risultato strict dell’utente e correzione delle fixture
+
+L’utente ha eseguito la suite strict completa dopo M40.1. Esito
+**1.822 passati, 2 falliti e 1 skip storico**. Tutti i **37 test del
+motore PDF** sono passati. I due fallimenti sono stati riprodotti con
+`QT_QPA_PLATFORM=offscreen`, AppData isolata e il plugin
+`tests.pytest_no_pdf_engine`.
+
+- `test_context_palette_presets_selection_custom_and_tabs` si aspettava
+  i nomi accessibili italiani delle cinque tinte, mentre Qt esponeva le
+  etichette sorgente inglesi.
+- `test_sidebar_immediate_copy_and_redo_no_native_alias_leak` si aspettava
+  «Contenuto editoriale», mentre il dettaglio mostrava «Editorial Content».
+
+Entrambe le prove costruivano direttamente `MainWindow`, saltando il
+bootstrap M39 che installa i cataloghi. La fixture passa alla finestra
+una preferenza esplicita salvata in un INI temporaneo e installa i
+cataloghi per la durata del singolo caso. Alla chiusura del contesto Qt
+rimuove i traduttori e ripristina la locale di presentazione precedente.
+I due casi eseguono ora in italiano e inglese, con valori attesi
+indipendenti da `tr()`. Conservano le verifiche di selezione, resa e
+isolamento delle schede, relazione nativa, copia Unicode, undo e redo.
+
+Il controllo delle asserzioni di presentazione ha trovato anche
+aspettative inglesi implicite nel chrome, nei controlli tipografici,
+nella presentazione degli errori di salvataggio e nell’errore di
+scrittura della preferenza. Ora usano la fixture inglese esplicita.
+Con il catalogo inglese installato, il contatore mostra «6 pages».
+L’asserzione del chrome ora verifica l’etichetta localizzata con il
+conteggio esatto, preservando la verifica del contatore.
+Le asserzioni su identificatori, tipi nativi e testi delle fixture PDF
+mantengono i valori originali. Le modifiche riguardano fixture,
+asserzioni e questo rapporto.
+
+### Comandi mirati M40.1a
+
+Dalla radice del checkout, in una PowerShell dedicata.
+
+```powershell
+$env:QT_QPA_PLATFORM = 'offscreen'
+$pdpdfChecks = Join-Path (Join-Path (Get-Location) 'tmp') ('m40_1a_' + [Guid]::NewGuid().ToString('N'))
+$env:LOCALAPPDATA = Join-Path $pdpdfChecks 'localappdata'
+$pdpdfPython = '.\.venv\Scripts\python.exe'
+& $pdpdfPython -B -m pytest -q --tb=short -p tests.pytest_no_pdf_engine --basetemp (Join-Path $pdpdfChecks 'regression') `
+  tests/test_highlight_colors_m232.py tests/test_motivated_corrections_m192.py `
+  tests/test_document_chrome_m17a2.py::test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar `
+  tests/test_document_chrome_m17a2.py::test_qt_chrome_owns_caption_controls_and_background_move `
+  tests/test_save_m15_ui.py::test_failure_presentation_with_open_editor_does_not_reenter_or_submit `
+  tests/test_visual_polish_m17a2.py::test_context_capsule_reuses_swatch_popups_and_never_mutates_document `
+  tests/test_localization.py
+& $pdpdfPython -B -m pytest -q --tb=short -p tests.pytest_no_pdf_engine --basetemp (Join-Path $pdpdfChecks 'followup') `
+  tests/test_localization.py::test_failed_settings_write_restores_the_configured_menu_choice `
+  tests/test_review_jobs.py::test_retries_validation_selective_recovery_and_m20_aggregate `
+  tests/test_interaction_model_m17a1.py::test_context_insert_requires_a_loaded_canonical_character_boundary
+& $pdpdfPython -B -m pytest -q --tb=short -p tests.pytest_no_pdf_engine --basetemp (Join-Path $pdpdfChecks 'final') `
+  tests/test_highlight_colors_m232.py::test_context_palette_presets_selection_custom_and_tabs `
+  tests/test_motivated_corrections_m192.py::test_sidebar_immediate_copy_and_redo_no_native_alias_leak `
+  tests/test_document_chrome_m17a2.py::test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar `
+  tests/test_localization.py::test_real_catalogs_localize_widgets_and_use_native_plural_rules `
+  tests/test_localization.py::test_failed_settings_write_restores_the_configured_menu_choice
+git diff --check
+```
+
+- **Prima esecuzione mirata:** 111 passati e 1 fallito. Entrambi i
+  casi segnalati dall’utente passano nelle due lingue. L’unico
+  fallimento riguarda il vecchio formato del contatore pagine.
+- **Controlli aggiuntivi:** 3 passati, compresa la regressione del
+  recupero selettivo con trasporto simulato.
+- **Riesecuzione finale:** 8 passati, compresi i quattro casi bilingui,
+  il contatore corretto, le regole plurali e il ripristino dei cataloghi.
+- **Git:** `git diff --check` superato. Le modifiche M40.1a restano
+  nel working tree con indice vuoto e HEAD `527eb92`. La suite strict
+  completa non è stata rieseguita.
+
+### Collaudo reale del recupero selettivo su v0.20.1
+
+L’utente ha confermato il recupero selettivo di un batch con esito API
+incerto sulla **v0.20.1**. Dopo il nuovo tentativo, il risultato finale
+è stato di **47/47 pagine revisionate** e **99/102 correzioni applicate**.
+I conteggi provengono dal collaudo reale dell’utente su quella versione.

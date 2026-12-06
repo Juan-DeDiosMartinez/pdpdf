@@ -167,11 +167,11 @@ def test_translator_installed_before_bootstrap_error(app, tmp_path, monkeypatch)
     assert shown == [("pdpdf", "L'icona dell'applicazione non è disponibile.")]
 
 
-def test_failed_settings_write_restores_the_configured_menu_choice(app, tmp_path):
+def test_failed_settings_write_restores_the_configured_menu_choice(localized_window_options, tmp_path):
     parent = tmp_path / "blocked"
     parent.write_text("regular file", encoding="utf-8")
     preferences = AppPreferences(parent / "settings.ini")
-    window = MainWindow(preferences=preferences)
+    window = MainWindow(preferences=preferences, ui_language=localized_window_options["ui_language"])
     try:
         window._language_actions["it"].trigger()
         assert window._language_actions["auto"].isChecked()

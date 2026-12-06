@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import subprocess
@@ -51,16 +52,30 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
-@pytest.fixture
-def italian_window_options(app, tmp_path):
-    """Keep the Italian UI assertions independent of the Windows/user locale."""
+@contextmanager
+def _window_options(app, tmp_path, language):
+    """Keep UI assertions independent of the Windows/user locale."""
     from pdf_annotator.app.localization import install_localization
     from pdf_annotator.app.preferences import AppPreferences
 
     preferences = AppPreferences(tmp_path / "settings.ini")
-    assert preferences.save_language("it")
+    assert preferences.save_language(language)
     with install_localization(app, preferences.language) as ui_language:
+        assert ui_language.code == language
         yield {"preferences": preferences, "ui_language": ui_language}
+
+
+@pytest.fixture
+def localized_window_options(app, tmp_path, request):
+    """Use English unless the test explicitly parametrizes the language."""
+    with _window_options(app, tmp_path, getattr(request, "param", "en")) as options:
+        yield options
+
+
+@pytest.fixture
+def italian_window_options(app, tmp_path):
+    with _window_options(app, tmp_path, "it") as options:
+        yield options
 
 
 @pytest.fixture(scope="session")

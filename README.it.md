@@ -1,6 +1,6 @@
 # pdpdf
 
-[English](README.md) · [Note provvisorie v0.21.0](RELEASE_NOTES_0_21_0.md)
+[English](README.md) · [Note della candidata v0.21.0](RELEASE_NOTES_0_21_0.md)
 
 pdpdf, precedentemente denominato fuPDF, è un'applicazione desktop per leggere e annotare PDF su Windows. Puoi
 lavorare su più documenti in schede indipendenti e salvare i commenti come

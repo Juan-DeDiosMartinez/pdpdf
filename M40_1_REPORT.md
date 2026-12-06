@@ -79,7 +79,7 @@ il codice d’uscita complessivo. Aggiungere `--collect-only` per ripetere
 la sola raccolta.
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\matte\Desktop\fuPDF'
+# Eseguire dalla radice del checkout.
 $env:QT_QPA_PLATFORM = 'offscreen'
 $env:FUPDF_TEST_CORPUS = (Resolve-Path -LiteralPath 'tmp/test-corpus-full').Path
 $env:FUPDF_TEST_CORPUS_STRICT = '1'

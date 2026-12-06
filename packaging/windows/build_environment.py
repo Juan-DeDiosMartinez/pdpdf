@@ -211,6 +211,10 @@ def prepare_portable(bundle: Path, records: list[dict[str, str]], root: Path,
     ):
         verify_asset(relative, root / "src" / relative)
     verify_asset(Path("pdf_annotator/pyproject.toml"), root / "pyproject.toml")
+    app_translations = Path("pdf_annotator/translations")
+    for catalog in sorted((root / "src" / app_translations).glob("pdpdf_*.ts")):
+        relative = app_translations / catalog.with_suffix(".qm").name
+        verify_asset(relative, root / "src" / relative)
     translation_dir = site / "PySide6/translations"
     for catalog in translation_dir.glob("*.qm"):
         if re.fullmatch(r"(?:qt_help|qtbase|qt)_[A-Za-z0-9_]+\.qm", catalog.name):

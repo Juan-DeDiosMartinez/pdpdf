@@ -5,7 +5,7 @@ Microsoft di sistema. Gli otto archivi upstream verificati in M22.6e
 e i loro SHA-256 costituiscono la base dello staging.
 Il set v0.19.0 aggiunge gli archivi sorgente di fontTools 4.69.1 e pypdf
 7.2.0, verificati con gli SHA-256 pubblicati su PyPI. Le candidate
-v0.20.0, v0.20.1 e v0.20.2 usano lo stesso set di dieci archivi upstream.
+v0.20.0, v0.20.1, v0.20.2 e v0.21.0 usano lo stesso set di dieci archivi upstream.
 
 Nel pacchetto di release, RELEASE-SOURCE.json identifica il commit,
 il tree e l'hash dell'archivio pdpdf da cui è stata eseguita la build.
@@ -14,7 +14,7 @@ ricevuta e i due ZIP. Per le candidate locali M30.1 e M34.2, BUILD-SOURCE.json
 registra il commit di base e l'hash dello snapshot effettivamente compilato,
 che comprende le modifiche di versione e packaging del working tree.
 RELEASE-ASSETS.json abbina la ricevuta locale ai due ZIP.
-Le candidate M35.4 e M37.3a usano l’archivio di un commit locale esatto, identificato
+Le candidate M35.4, M37.3a e M40.2 usano l’archivio di un commit locale esatto, identificato
 anche in questo caso da RELEASE-SOURCE.json.
 
 Per ripetere la build, estrarre l'archivio applicativo indicato nella

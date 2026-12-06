@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.21.0 — Candidata pdpdf Windows x64
+
+- Nuova identità pdpdf e pacchetto portabile con `pdpdf.exe`.
+- Interfaccia italiana e inglese, con scelta della lingua delle motivazioni
+  per entrambi i profili di revisione IA.
+- Nome suggerito localizzato per i PDF estratti e autore `pdpdf AI`
+  per le nuove annotazioni generate dalla revisione.
+
+[Note della candidata v0.21.0](RELEASE_NOTES_0_21_0.md)
+
 ## 0.20.2 — Candidata Windows x64
 
 - Migliorata la localizzazione delle correzioni multimodali con il recupero

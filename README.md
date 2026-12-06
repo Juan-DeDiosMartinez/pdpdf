@@ -24,7 +24,7 @@ preserving the original page text.
 See [published releases](https://github.com/Juan-DeDiosMartinez/pdpdf/releases).
 The historical [fuPDF v0.20.1 release](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.20.1)
 uses the original archive and executable names. The
-[draft v0.21.0 notes](RELEASE_NOTES_0_21_0.md) describe the upcoming release.
+[v0.21.0 candidate notes](RELEASE_NOTES_0_21_0.md) describe the upcoming release.
 
 Windows 11 x64 is the reference platform. Historical Windows 10 coverage is
 documented in the [Windows qualification guide](tests/manual/windows_release_qualification.md).

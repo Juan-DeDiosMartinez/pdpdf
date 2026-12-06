@@ -1,6 +1,6 @@
 # pdpdf v0.21.0
 
-**Draft for the upcoming release.** See [published releases](https://github.com/Juan-DeDiosMartinez/pdpdf/releases) for downloads.
+**Windows x64 portable candidate, pending manual qualification.** See [published releases](https://github.com/Juan-DeDiosMartinez/pdpdf/releases) for public downloads.
 
 ## New in this release
 

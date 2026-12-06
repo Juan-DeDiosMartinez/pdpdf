@@ -1165,3 +1165,11 @@ fino alla preparazione della candidata.
 Prima della pubblicazione, eseguire la suite strict, preparare e qualificare
 la candidata Windows, incluso AT-M38-05, e verificare gli artefatti di
 distribuzione. [Rapporto M40.1](M40_1_REPORT.md)
+
+### M40.2 — Candidata pdpdf v0.21.0 per Windows x64
+
+Preparazione della variante portabile Windowed, con CRT Microsoft di
+sistema. La suite strict di M40.1 ha riportato 1.822 passati, 2 falliti
+e 1 skip storico, con tutti i 37 test del motore PDF passati. Le prove
+corrette in M40.1a sono passate nei test mirati successivi.
+La qualificazione manuale della candidata include AT-M38-05.

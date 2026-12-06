@@ -1947,3 +1947,16 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
 - **AT-RC-02–04, AT-I18N-09 sulla candidata e AT-M38-05 PASS.**
   Collaudo manuale della candidata confermato dall’utente all’avvio
   di M40.3. [Rapporto M40.2](M40_2_REPORT.md)
+
+## M40.3 — Pubblicazione e installazione stabile
+
+- **Pubblicazione PASS.** v0.21.0 è l’ultima release stabile.
+  Il tag identifica il commit compilato e i cinque download pubblici
+  corrispondono agli asset collaudati per dimensione e SHA-256.
+- **Installazione stabile PASS per le verifiche statiche.** Inventario
+  della v0.21.0, backup della v0.20.1, collegamenti pdpdf e registrazione
+  per **Apri con** verificati. L’associazione PDF predefinita è invariata.
+- La verifica runtime registrata in M40.2 riguarda la candidata
+  collaudata, dello stesso hash pubblicato. L’EXE stabile installato
+  non è stato avviato in M40.3.
+  [Rapporto M40.3](M40_3_REPORT.md)

@@ -1175,3 +1175,12 @@ corrette in M40.1a sono passate nei test mirati successivi.
 L’utente ha confermato il PASS della qualificazione manuale della
 candidata, inclusa la derivazione dopo il salvataggio prevista da
 AT-M38-05. [Rapporto M40.2](M40_2_REPORT.md)
+
+### M40.3 — Pubblicazione di pdpdf v0.21.0
+
+pdpdf v0.21.0 è l’ultima release stabile. Il tag punta al commit
+compilato e la release usa gli asset collaudati. La nuova stabile
+Windows è in `C:\pdpdf\stable`, con backup della versione precedente
+e associazione PDF predefinita conservata.
+[Release v0.21.0](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.21.0) ·
+[Rapporto M40.3](M40_3_REPORT.md)

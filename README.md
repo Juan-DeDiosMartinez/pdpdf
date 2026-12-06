@@ -1,173 +1,110 @@
 # pdpdf
 
-pdpdf, precedentemente denominato fuPDF, è un'applicazione desktop per leggere e annotare PDF su Windows. Puoi
-lavorare su più documenti in schede indipendenti e salvare i commenti come
-annotazioni native, mantenendo il testo originale del PDF.
+[Italiano](README.it.md) · [Privacy notice](PRIVACY.md)
 
-**[Informativa sulla privacy (in inglese)](PRIVACY.md)** · Uso offline e dati
-inviati a OpenAI soltanto con la revisione facoltativa.
+pdpdf, formerly fuPDF, is a free and open-source PDF reader and annotation app
+for Windows. Work across independent tabs and save native PDF annotations while
+preserving the original page text.
 
-## Funzionalità
+## Features
 
-- Scorrimento verticale continuo, vista singola o affiancata anche con copertina,
-  zoom e ricerca nel testo selezionabile.
-- Penna, riquadro di testo, evidenziatore e richiamo (Callout). Il pannello dei
-  commenti permette di passare alle annotazioni nel documento.
-- Commenti editoriali per eliminare, inserire o sostituire testo. Il PDF conserva
-  la richiesta di correzione come commento.
-- Salva, Salva con nome, annulla e ripristina. La revisione con IA è facoltativa.
-- Divisione ed estrazione di pagine in PDF separati, comprese le annotazioni correnti.
-- Schermata iniziale con apertura tramite trascinamento, pulsante **Apri PDF…**
-  o scorciatoia Ctrl+O. La schermata ricompare quando chiudi l'ultima scheda.
+- Continuous vertical scrolling, single-page and two-page layouts, an optional
+  separate cover, zoom, and search in selectable text.
+- Pen, Text Box, Highlight, and Callout. The annotation sidebar lets you jump
+  to comments and read their replies.
+- Native editorial comments that request deletion, insertion, or replacement
+  of text. Use Save, Save As, Undo, and Redo during editing.
+- Split PDFs and extract selected pages into separate files, including current
+  annotations. Use physical page numbers starting at 1.
+- Optional AI-assisted review. Reading, annotation, and page operations work
+  offline.
 
-## Windows e avvio portabile
+## Download and run on Windows
 
-Il sistema di riferimento è **Windows 11 x64**. Il pacchetto portabile è stato
-provato anche su Windows 10 Pro 22H2 x64 (build 19045) nelle build storiche.
-Il pacchetto include Python. La variante per la prima distribuzione richiede
-il [Visual C++ Redistributable x64 v14 ufficiale più recente](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
-La qualifica documenta le configurazioni provate e i limiti delle prove DPI. [Qualifica Windows](tests/manual/windows_release_qualification.md)
+See [published releases](https://github.com/Juan-DeDiosMartinez/pdpdf/releases).
+The historical [fuPDF v0.20.1 release](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.20.1)
+uses the original archive and executable names. The
+[draft v0.21.0 notes](RELEASE_NOTES_0_21_0.md) describe the upcoming release.
 
-Per un pacchetto con il nuovo marchio, segui questi passaggi. Le build fuPDF
-v0.20.1 e v0.20.2 conservano il nome `fuPDF.exe`.
+Windows 11 x64 is the reference platform. Historical Windows 10 coverage is
+documented in the [Windows qualification guide](tests/manual/windows_release_qualification.md).
+The portable package includes Python. See
+[portable package instructions](packaging/windows/WINDOWS-PORTABLE.md) for
+the Visual C++ x64 runtime requirement and unsigned builds.
 
-1. Estrai tutto l'archivio ZIP in una cartella locale.
-2. Mantieni insieme `pdpdf.exe` e l'intera cartella `_internal`, con tutti i file
-   estratti e la struttura originale.
-3. Avvia `pdpdf.exe` dalla cartella estratta. Trascina un PDF sulla schermata
-   iniziale o usa **File → Apri**. Puoi anche passare il percorso del PDF
-   come argomento a `pdpdf.exe`.
+Extract the whole ZIP and keep the executable alongside the full
+`_internal` folder. For pdpdf builds, launch `pdpdf.exe`. Drop a PDF on the
+welcome screen, choose **File → Open**, or press **Ctrl+O**.
 
-La candidata portabile fuPDF v0.20.2 è **priva di firma digitale**. Su Windows 11, Smart App
-Control può impedirne l'esecuzione se il binario è sconosciuto. [Documentazione Microsoft su Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview)
+## Language
 
-[Note della candidata locale v0.20.2](RELEASE_NOTES_0_20_2.md) · [Scarica la stabile v0.20.1 per Windows x64](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/download/v0.20.1/fuPDF-0.20.1-windows-x64.zip) · [Release stabile e sorgenti](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.20.1)
+Choose **View → Language → Automatic**, **Italiano**, or **English**. Automatic
+follows the system language where supported and falls back to English. A changed
+preference takes effect the next time pdpdf starts. Native Windows file and
+folder pickers follow the Windows language.
 
-## Dividi ed estrai pagine
+## Split and extract pages
 
-Apri un PDF e scegli **File → Dividi ed estrai
-pagine…**. Usa i numeri fisici a partire da 1. Le eventuali etichette
-logiche del PDF compaiono sotto il numero fisico.
+Choose **File → Split and Extract Pages…**. Select split points or select
+the pages to extract by using thumbnails or entering page ranges. Extracted
+pages follow source order. The suggested extracted filename ends in
+`_extracted.pdf` in English and `_estratto.pdf` in Italian.
 
-- **Dividi PDF**. Seleziona **Dividi dopo questa pagina** sulle miniature o
-  digita i punti di divisione, per esempio `15, 30`. In un PDF di 42 pagine
-  ottieni i gruppi 1–15, 16–30 e 31–42. Scegli una cartella e controlla
-  i nomi proposti, come `Documento_p001-015.pdf`, prima di creare i file.
-- **Estrai pagine**. Seleziona le miniature con clic, Ctrl o Shift oppure
-  digita numeri e intervalli, per esempio `1–5, 8, 12–16`. Puoi anche
-  selezionare tutte le pagine o azzerare la selezione. Le pagine nel nuovo
-  PDF seguono l’ordine del sorgente. Scegli il nome con **Salva con nome**.
+Derived files include confirmed annotations, even if they have not been saved
+in the source yet. Some document-level metadata, attachments, bookmarks,
+accessibility tags, and links to excluded pages may be dropped. Derived files
+do not retain source signatures or certification. Some forms or selections
+cannot be exported safely. See [derivation policy and limits](M35_1_REPORT.md).
 
-I PDF risultanti includono le annotazioni correnti, anche quelle già
-confermate e ancora da salvare. La sostituzione di un file esistente
-richiede una conferma. Puoi annullare fino all’inizio della pubblicazione
-e aprire la cartella di destinazione dal riepilogo.
+## Optional AI review
 
-Dalla v0.20.1 di fuPDF, l’app mantiene testo selezionabile,
-grafica, livelli, risorse di stampa e annotazioni native sulle pagine
-incluse. Alcune informazioni accessorie possono andare perse, tra cui
-metadati, dati Enfocus, tag di accessibilità, segnalibri e allegati di
-documento. I link verso pagine escluse vengono rimossi o disattivati.
-I PDF derivati sono privi della firma e della certificazione del sorgente.
-I campi di modulo con resa verificabile possono diventare contenuto statico
-mantenendo aspetto e valore visibile.
+Open a PDF, choose **File → AI Review…**, and use **API Key… → Save Key** to save
+an OpenAI API key in Windows Credential Manager. Choose a profile, model, and
+physical page range before selecting **Start Review**. API usage can incur
+charges on your OpenAI account.
 
-pdpdf rifiuta i PDF protetti in apertura. La divisione o l'estrazione può
-fermarsi per un modulo dinamico XFA, una firma visibile, una resa dei campi
-ambigua o una selezione che separa una correzione dalla sua motivazione.
-La pubblicazione è atomica per singolo file. Un'interruzione durante la
-pubblicazione di un gruppo può lasciare risultati parziali.
-Il collaudo dei PDF derivati in Adobe Acrobat e InDesign resta da eseguire.
-[Politica e limiti M35.1](M35_1_REPORT.md) · [Comportamento della v0.20.0 pubblicata](RELEASE_NOTES_0_20_0.md#compatibilità-e-limiti)
+- **Multimodal Review (Schoolbooks)** sends prepared PDF extracts and a page
+  map. Extracts can include adjacent context pages, images, and annotations.
+  Accessory metadata and embedded files are removed from the extracts.
+- **Text Review** sends extracted text, page references, and relevant notes.
+  PDF files, page images, and coordinates stay local.
 
-## Revisione con IA
+Both profiles send the optional editorial context you enter. Documents are
+reviewed in their original language. **Language of explanations** defaults
+to **Same as interface**, with **Italiano** and **English** overrides for
+explanations and editorial comments. Review any applied native annotations
+before saving. See the [privacy notice](PRIVACY.md) for the transmitted data
+and the treatment of local review files.
 
-Apri un PDF e scegli **File → Revisione con IA…**. In **Chiave API…**, inserisci
-la tua chiave OpenAI e seleziona **Salva chiave**. Windows la conserva in Gestione
-credenziali. Scegli profilo, modello e intervallo fisico, poi seleziona
-**Avvia revisione**. L'uso dell'API può generare costi sul tuo account OpenAI.
+## Run from source
 
-La revisione multimodale scolastica invia a OpenAI estratti PDF, che possono
-includere fino a una pagina adiacente per lato del gruppo e le annotazioni
-presenti. Solo dagli estratti per la revisione multimodale pdpdf rimuove
-metadati accessori e file allegati. Se la rimozione non riesce, il batch
-non viene inviato. Testo, immagini e annotazioni possono ancora contenere
-dati personali o riservati.
-
-La revisione testuale invia il testo estratto in JSON, i riferimenti alle
-pagine ed eventuali note pertinenti. Il PDF, le immagini e le geometrie
-restano sul computer. Entrambi i profili inviano il contesto editoriale
-che inserisci e possono applicare le proposte utilizzabili come annotazioni
-native. Salvi le modifiche con i normali comandi. Lettura e annotazione
-manuale funzionano offline.
-[Informativa sulla privacy](PRIVACY.md) · [Changelog](CHANGELOG.md) ·
-[Note di rilascio v0.20.2](RELEASE_NOTES_0_20_2.md)
-
-## Interoperabilità PDF
-
-I collaudi manuali storici in Acrobat Desktop coprono il riconoscimento delle
-correzioni editoriali e i round trip documentati per le annotazioni, inclusi
-FreeText e Callout. I report registrano anche i limiti del profilo FreeText
-nell'editor Acrobat. Il riferimento pubblico annotato in Acrobat Reader
-copre i test automatici di importazione e preservazione. InDesign ha prove
-separate per tipo, posizione e risultato esatto di `Accept`, da ripetere con una coppia sorgente/export
-sintetica. [Report Acrobat M10](M10_REPORT.md) · [Report M15](M15_REPORT.md) ·
-[Report M15.1](M15_1_REPORT.md) · [Procedura delle fixture Adobe](tests/manual/public_pdf_fixtures.md)
-
-## Avvio da sorgente
-
-Usa **CPython 3.14.10 x64 standard**. Con il gestore Python ufficiale,
-puoi estrarre il runtime nel checkout senza registrarlo in Windows.
-Esegui questi comandi in PowerShell dalla radice di un checkout senza una
-`.venv` preesistente. Se hai già il runtime esatto, usa il percorso del suo
-eseguibile per creare l'ambiente virtuale.
+Use standard CPython 3.14.10 x64. These PowerShell commands start from a
+checkout without an existing `.venv`.
 
 ~~~powershell
 py install --target=.runtime/python31410 3.14.10-64
 & '.\.runtime\python31410\python.exe' -m venv .venv
-$python = '.\.venv\Scripts\python.exe'
-& $python -m pip install -e .
-& $python -m pdf_annotator
+$pdpdfPython = '.\.venv\Scripts\python.exe'
+& $pdpdfPython -m pip install -e .
+& $pdpdfPython -m pdf_annotator
 ~~~
 
-Il progetto fissa PySide6 6.11.2, PyMuPDF 1.28.2, fontTools 4.69.1 e pypdf 7.2.0.
-Per eseguire i test, installa
-`.[test]` con pip. Le fixture automatiche sono generate localmente.
-[Istruzioni per contribuire](CONTRIBUTING.md)
+See [Contributing](CONTRIBUTING.md) for tests and translation catalogs, and
+[Windows packaging](tests/manual/windows_packaging.md) for portable builds.
 
-### Compilare la cartella portabile
+## Compatibility and support
 
-Usa lo stesso ambiente virtuale per installare le dipendenze di build e
-avviare PyInstaller tramite lo script del progetto.
+Existing corrections use `/fuPDFCorrection`. The app continues to use
+`%LOCALAPPDATA%\fuPDF\review-jobs` for review archives and `fuPDF/OpenAI` in
+Windows Credential Manager. New AI annotations use the author `pdpdf AI`.
+Existing annotation authors are preserved.
 
-~~~powershell
-& $python -m pip install -r packaging/windows/requirements-build.txt
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File packaging/windows/build.ps1 -Mode Windowed
-~~~
+Acrobat and InDesign behavior is qualified separately. See the
+[Adobe fixture procedure](tests/manual/public_pdf_fixtures.md) and
+[acceptance tests](ACCEPTANCE_TESTS.md) for the documented scope.
 
-L'output è `dist/windows/Windowed/pdpdf/`. Per produrre la variante diagnostica,
-usa `-Mode Console`. Per ambiente sanificato, smoke test e inventario nativo,
-consulta le [istruzioni di packaging](tests/manual/windows_packaging.md) e la
-[qualifica dell'ambiente](tests/manual/windows_build_environment.md).
-Per preparare gli ZIP della prima distribuzione usa la
-[procedura di release Windows](tests/manual/windows_first_release.md).
-
-## Compatibilità con fuPDF
-
-Le correzioni nei PDF continuano a usare `/fuPDFCorrection`. Gli archivi di
-revisione restano in `%LOCALAPPDATA%\fuPDF\review-jobs` e la chiave API resta
-associata a `fuPDF/OpenAI` in Gestione credenziali Windows. I nuovi log si trovano
-in `%LOCALAPPDATA%\pdpdf\logs`, con ripiego in `%TEMP%\pdpdf\logs`.
-
-## Licenza e contributi
-
-Il codice di pdpdf è distribuito sotto **GNU AGPLv3** (`AGPL-3.0-only`).
-I componenti di terze parti mantengono i propri termini.
-[Testo della licenza](LICENSE) · [Avvisi e sorgenti delle
-dipendenze](THIRD_PARTY_NOTICES.md)
-
-Per bug e richieste di modifica, usa le issue del repository pubblico
-con esempi sintetici. Per le vulnerabilità è previsto il canale riservato.
-[Issue GitHub](https://github.com/Juan-DeDiosMartinez/pdpdf/issues) ·
-[Contributi](CONTRIBUTING.md) · [Segnalazioni di sicurezza](SECURITY.md) ·
-[Roadmap](ROADMAP.md) · [Note storiche di sviluppo](DEVELOPMENT_HISTORY.md)
+pdpdf is licensed under [GNU AGPLv3](LICENSE) (`AGPL-3.0-only`). See
+[third-party notices](THIRD_PARTY_NOTICES.md) for dependency terms.
+Report bugs with synthetic examples through
+[GitHub Issues](https://github.com/Juan-DeDiosMartinez/pdpdf/issues).
+For vulnerabilities, see [SECURITY.md](SECURITY.md).

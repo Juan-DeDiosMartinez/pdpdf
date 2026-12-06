@@ -18,13 +18,21 @@ author. Check comments, metadata and attachments before sharing a PDF.
 
 ## Optional AI review
 
-When you select **Start review** (**Avvia revisione**), pdpdf prepares batches
+When you select **Start Review** (**Avvia revisione**), pdpdf prepares batches
 locally and sends them over HTTPS directly to the OpenAI Responses API using
 your API key. Both review modes send the review instructions, model and
 request settings, output format and any editorial details you enter, including
 the work, intended audience and additional instructions. Blank fields are
 omitted. A retry can send a batch again. The API can incur charges on your
 OpenAI account.
+
+The app sends the effective language for explanations and editorial comments
+as part of the review instructions. **Same as interface** uses the language
+currently shown in pdpdf. You can also choose Italian or English explicitly.
+The source passages are sent in their original language. The interface
+language preference is stored locally in `%LOCALAPPDATA%\pdpdf\settings.ini`.
+New AI annotations carry the author name `pdpdf AI`. Existing authors are
+preserved.
 
 - **Multimodal review** sends PDF extracts containing the selected physical
   pages and up to one adjacent context page on each side of a batch. It sends a
@@ -50,11 +58,11 @@ normal commands retain their usual handling. You can use manual review offline.
 
 ## API key and OpenAI data handling
 
-If you save a key in **Chiave API…**, pdpdf stores it in Windows Credential
+If you save a key in **API Key…** (**Chiave API…**), pdpdf stores it in Windows Credential
 Manager for the current Windows user under `fuPDF/OpenAI`. If no saved key is
 available, pdpdf can read the development environment variable
 `OPENAI_API_KEY`. It uses the key in the HTTPS authorization header. The
-review archive has no field for the key. Use **Chiave API… → Elimina chiave**
+review archive has no field for the key. Use **API Key… → Delete Key**
 to remove the saved copy. Clear the environment variable separately if you
 set it. Revoking the key is done in your OpenAI account.
 
@@ -81,7 +89,8 @@ data controls](https://developers.openai.com/api/docs/guides/your-data) and
   without an automatic expiry. The multimodal archive can contain editorial
   details in its manifest, proposals quoting document text, results and
   attempt records. Text review writes a report with results and usage
-  information. Its separate proposal archive is off by default. If you opt
+  information, including a hash of the effective instructions for each
+  provider attempt. Its separate proposal archive is off by default. If you opt
   in, it can contain quoted text, suggested changes and reasons, including
   proposals that pdpdf did not apply.
 - General diagnostic logs are separate. The portable app without a console
@@ -89,7 +98,7 @@ data controls](https://developers.openai.com/api/docs/guides/your-data) and
   `%TEMP%\pdpdf\logs` if that location is unavailable. Logs can contain
   technical identifiers and paths from diagnostic traces.
 
-To remove an archive, identify the job with **Apri archivio**, close pdpdf,
+To remove an archive, identify the job with **Open Archive** (**Apri archivio**), close pdpdf,
 then delete that job's folder in File Explorer. You can also remove just
 `textual_proposals.json` if you enabled it. You can delete diagnostic logs
 and confirmed leftover temporary files after closing the app. Saved PDFs,

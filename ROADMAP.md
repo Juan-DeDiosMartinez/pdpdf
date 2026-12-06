@@ -1144,3 +1144,24 @@ di presentazione censiti in M39.1. Il suggerimento per l’estrazione usa
 Verifiche AT-I18N-03, AT-I18N-04 e parte automatizzabile di AT-I18N-05.
 L’utente ha confermato il PASS del collaudo manuale all’avvio di M39.4b.
 Vedere [M39_3_REPORT.md](M39_3_REPORT.md).
+
+### M39.4 — Internazionalizzazione della revisione IA
+
+I prompt M39.4a approvati dall’utente revisionano i passaggi nella lingua
+originale. M39.4b aggiunge la scelta della lingua delle motivazioni per
+entrambi i profili e l’autore `pdpdf AI` per le nuove annotazioni.
+L’utente ha confermato all’avvio di M40.1 il PASS manuale dell’interfaccia
+bilingue, del selettore e della revisione IA internazionalizzata.
+La qualificazione sistematica del corpus multilingue proposta per M39.4c
+rimane da eseguire. [Rapporto M39.4b](M39_4B_REPORT.md)
+
+### M40.1 — Preparazione della release v0.21.0
+
+Consolidamento locale M38–M39, README inglese e italiano, informativa
+privacy e note provvisorie. Verifica di cataloghi, risorse, disponibilità
+del corpus e raccolta strict. Il checkout conserva la versione `0.20.2`
+fino alla preparazione della candidata.
+
+Prima della pubblicazione, eseguire la suite strict, preparare e qualificare
+la candidata Windows, incluso AT-M38-05, e verificare gli artefatti di
+distribuzione. [Rapporto M40.1](M40_1_REPORT.md)

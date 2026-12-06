@@ -1912,3 +1912,27 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
   correzioni, le motivazioni, la geometria e il contenuto delle pagine.
   Verificare che l’operazione lasci intatto il PDF salvato. Ripetere dopo
   **Salva con nome** per coprire anche il cambio di destinazione.
+
+## M39 — Internazionalizzazione
+
+| Verifica | Evidenza acquisita |
+| --- | --- |
+| AT-I18N-01/02 | Risoluzione e persistenza della lingua, avvio offline e collaudo manuale dell’infrastruttura confermato dall’utente. |
+| AT-I18N-03/04/05 | Interfaccia bilingue confermata dall’utente. I test automatizzati coprono superfici tradotte, errori, DPI e preferenze isolate. Il collaudo della candidata su Windows resta distinto. |
+| AT-I18N-06 | Contratto automatizzato dei due profili con trasporti simulati. L’utente ha confermato il PASS manuale del selettore e della revisione internazionalizzata. |
+| AT-I18N-07 | Qualificazione sistematica del corpus multilingue da eseguire come proposta in M39.4c. |
+| AT-I18N-08 | Compatibilità di archivi e PDF verificata in automatico. I gate Acrobat e InDesign sui nuovi casi restano aperti. |
+| AT-I18N-09/10 | Cataloghi riproducibili e documentazione aggiornata. Inclusione e avvio offline dei cataloghi da verificare sulla candidata portabile. |
+
+[Definizioni AT-I18N](M39_1_REPORT.md) · [Risultati UI](M39_3_REPORT.md) ·
+[Risultati revisione](M39_4B_REPORT.md)
+
+## M40.1 — Preparazione della release v0.21.0
+
+- **PASS, raccolta strict.** Il corpus privato richiesto è disponibile e il
+  runner raccoglie i gruppi GUI/engine-free e PDF engine. La raccolta include
+  tutti e sei i test che usano il corpus.
+- **Da eseguire sulla candidata.** Suite strict completa, inventario del
+  bundle, avvio portabile offline in italiano e inglese, AT-M38-05, verifiche
+  Adobe applicabili e integrità degli artefatti di distribuzione.
+  [Risultati e comando strict](M40_1_REPORT.md)

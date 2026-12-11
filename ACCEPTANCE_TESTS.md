@@ -1960,3 +1960,12 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
   collaudata, dello stesso hash pubblicato. L’EXE stabile installato
   non è stato avviato in M40.3.
   [Rapporto M40.3](M40_3_REPORT.md)
+
+## M42.1 — Candidata pdpdf v0.22.0
+
+- **AT-RC-01.** Verificare staticamente PE x64 Windowed, versione, sorgenti,
+  archivi, licenze, nuovo marchio, icona, font, glifi, cataloghi e byte dei prompt.
+- **AT-RC-02–04, AT-I18N-09 e AT-M38-05.** Collaudare manualmente la candidata
+  estratta in un ambiente separato. Includere il redesign bilingue e la
+  configurazione dei due profili di revisione. Registrare gli esiti sulla
+  candidata effettiva prima della pubblicazione.

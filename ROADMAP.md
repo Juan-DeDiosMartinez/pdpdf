@@ -1184,3 +1184,9 @@ Windows è in `C:\pdpdf\stable`, con backup della versione precedente
 e associazione PDF predefinita conservata.
 [Release v0.21.0](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.21.0) ·
 [Rapporto M40.3](M40_3_REPORT.md)
+
+### M42.1 — Candidata pdpdf v0.22.0
+
+Consolidamento del redesign approvato e del prompt multimodale più
+selettivo. Preparazione portabile Windows x64 Windowed con CRT di sistema,
+da un commit esatto. Collaudo della candidata prima della pubblicazione.

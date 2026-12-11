@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, QSize, QT_TRANSLATE_NOOP, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit,
                                QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QSpinBox,
                                QToolButton, QVBoxLayout, QWidget)
 
@@ -14,7 +14,8 @@ from ..services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, P
 from .document_session import Lifecycle
 from .localization import LANGUAGES, number, presentation_locale
 from .review_controller import ReviewController
-from .theme import COLORS
+from .operational_dialog import OperationalDialog
+from .typography import display_font
 from .ui_chrome import icon
 
 
@@ -76,7 +77,7 @@ CREDENTIAL_ERRORS = {
 }
 
 
-class ReviewDialog(QDialog):
+class ReviewDialog(OperationalDialog):
     def __init__(self, controller: ReviewController, parent: QWidget, *, interface_language: str) -> None:
         # On Windows an owned window stays above its owner in the z-order.
         # MainWindow retains this widget and closes it during shutdown.
@@ -93,18 +94,14 @@ class ReviewDialog(QDialog):
         self.setFont(parent.font())
         self.setModal(False)
         self.setObjectName("reviewDialog")
-        self.setStyleSheet(parent.styleSheet() + f"""
-            QDialog#reviewDialog {{ background: {COLORS.chrome}; }}
-            QComboBox {{ color: {COLORS.primary}; background: {COLORS.surface}; padding: 5px; }}
-            QComboBox QAbstractItemView {{ color: {COLORS.primary}; background: {COLORS.surface}; }}
-            QPushButton#reviewStart {{ background: {COLORS.active}; }}
-        """)
         layout = QVBoxLayout(self)
         # The configuration is hidden in the monitor. Fit the visible
         # sections vertically while retaining interactive width resizing.
         layout.setVerticalSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         self.document = QLabel(self)
         self.document.setTextFormat(Qt.TextFormat.PlainText)
+        self.document.setWordWrap(True)
+        self.document.setFont(display_font())
         layout.addWidget(self.document)
         self.state = QLabel(self)
         self.state.setTextFormat(Qt.TextFormat.PlainText)
@@ -219,6 +216,7 @@ class ReviewDialog(QDialog):
         self.stop_button = QPushButton(self.tr("Stop"), self)
         self.start_button = QPushButton(self.tr("Start Review"), self)
         self.start_button.setObjectName("reviewStart")
+        self.start_button.setProperty("primaryAction", True)
         self.close_button = QPushButton(self.tr("Close"), self)
         actions.addWidget(self.report_button)
         actions.addStretch()
@@ -242,6 +240,7 @@ class ReviewDialog(QDialog):
         self.last_page.valueChanged.connect(lambda: self._page_changed(self.last_page, self.first_page))
         self.batches.itemChanged.connect(self._retry_controls)
         controller.changed.connect(self.refresh)
+        self.apply_operational_style()
         self.refresh()
         self.resize(500, self.sizeHint().height())
 

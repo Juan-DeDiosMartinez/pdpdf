@@ -358,17 +358,18 @@ def test_error_presentation_preserves_codes_distinctions_and_unicode_paths(app, 
 _DPI_PROBE = r"""
 import sys
 from pathlib import Path
-from PySide6.QtCore import QPoint
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QColor, QFontInfo, QPalette
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 from pdf_annotator.app.localization import install_localization
 from pdf_annotator.app.main_window import MainWindow
 from pdf_annotator.app.preferences import AppPreferences
 from pdf_annotator.app.review_dialog import ReviewDialog
 from pdf_annotator.app.theme import COLORS, SHADOW_OFFSET
-from tests.conftest import close_window_discard
+from tests.conftest import close_window_discard, wait_until
 
-language, scale, settings = sys.argv[1:]
+language, scale, settings, pdf = sys.argv[1:]
 app = QApplication([])
 assert app.primaryScreen().devicePixelRatio() == float(scale)
 with install_localization(app, language) as selected:
@@ -403,6 +404,7 @@ with install_localization(app, language) as selected:
         dialog.notice.show()
         dialog.resize(450, dialog.height())
         dialog.show()
+        assert not dialog.isModal() and not dialog.windowFlags() & Qt.WindowType.FramelessWindowHint
         combo = dialog.explanation_language
         label = dialog.configuration.layout().labelForField(combo)
         for textual in (False, True):
@@ -414,9 +416,48 @@ with install_localization(app, language) as selected:
             assert combo.accessibleName() == label.text() and combo.accessibleDescription()
             assert label.fontMetrics().horizontalAdvance(label.text()) <= label.width()
             assert combo.width() >= combo.minimumSizeHint().width()
+            assert label.palette().color(QPalette.ColorRole.WindowText) == QColor(COLORS.app)
+            assert dialog.notice.palette().color(QPalette.ColorRole.WindowText) == QColor(COLORS.app)
+            assert combo.palette().color(QPalette.ColorRole.Text) == QColor(COLORS.primary)
+            assert combo.palette().color(QPalette.ColorRole.Base) == QColor(COLORS.app)
             for step in (dialog._steps[dialog.first_page] + dialog._steps[dialog.last_page]):
                 assert step.accessibleName() == step.toolTip()
+        assert QFontInfo(dialog.document.font()).family() == "Courier Prime"
+        assert QFontInfo(label.font()).family() == "Source Sans 3"
+        combo.setFocus()
+        app.processEvents()
+        assert combo.hasFocus()
+        QTest.keyClick(combo, Qt.Key.Key_Down)
+        assert combo.currentIndex() == 1
+        QTest.keyClick(combo, Qt.Key.Key_Up)
+        assert combo.currentIndex() == 0
+        chrome = dialog.grab().toImage()
+        assert chrome.pixelColor(4, chrome.height() // 2) == QColor(COLORS.canvas)
         dialog.close()
+        window.open_paths([pdf])
+        wait_until(window.derive_action.isEnabled)
+        window.derive_action.trigger()
+        derive = window.derivation_dialog
+        app.processEvents()
+        assert derive.isModal() and not derive.windowFlags() & Qt.WindowType.FramelessWindowHint
+        for label in (derive.document, derive.instruction, derive.summary, derive.field_label):
+            assert label.palette().color(QPalette.ColorRole.WindowText) == QColor(COLORS.app)
+        assert QFontInfo(derive.document.font()).family() == "Courier Prime"
+        assert QFontInfo(derive.field.font()).family() == "Source Sans 3"
+        assert derive.field.palette().color(QPalette.ColorRole.Text) == QColor(COLORS.primary)
+        assert derive.field.palette().color(QPalette.ColorRole.Base) == QColor(COLORS.app)
+        card = derive.grid.visualRect(derive.grid.model().index(0))
+        thumbnail_edges = derive.grid.viewport().grab().toImage()
+        assert thumbnail_edges.pixelColor(int((card.left() + 10) * float(scale)),
+                                          int((card.top() + 12) * float(scale))) == QColor(COLORS.caption)
+        derive.extract.setFocus()
+        app.processEvents()
+        assert derive.extract.hasFocus()
+        QTest.keyClick(derive.extract, Qt.Key.Key_Space)
+        assert not derive.grid.pages.split
+        QTest.keyClick(derive.extract, Qt.Key.Key_Tab)
+        assert app.focusWidget() is not derive.extract and derive.isAncestorOf(app.focusWidget())
+        derive.reject()
     finally:
         close_window_discard(window)
 """
@@ -424,9 +465,10 @@ with install_localization(app, language) as selected:
 
 @pytest.mark.parametrize("language", ["it", "en"])
 @pytest.mark.parametrize("scale", ["1", "1.25", "1.5", "2"])
-def test_offscreen_small_window_at_each_scale(language, scale, tmp_path):
+def test_offscreen_small_window_at_each_scale(language, scale, tmp_path, pdf_fixture_copy):
+    pdf = pdf_fixture_copy(tmp_path / "Bozza.pdf")
     env = {**os.environ, "QT_SCALE_FACTOR": scale, "QT_QPA_PLATFORM": "offscreen", "LOCALAPPDATA": str(tmp_path)}
-    result = subprocess.run([sys.executable, "-c", _DPI_PROBE, language, scale, str(tmp_path / "settings.ini")],
+    result = subprocess.run([sys.executable, "-c", _DPI_PROBE, language, scale, str(tmp_path / "settings.ini"), str(pdf)],
                             env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
 

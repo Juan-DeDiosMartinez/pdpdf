@@ -154,17 +154,18 @@ class PageCard(QStyledItemDelegate):
         group = bisect_left(grid.pages.breaks, page)
         trailing_break = group < len(grid.pages.breaks) and grid.pages.breaks[group] == page
         emphasis = selected or (grid.pages.split and trailing_break)
-        focus = QColor(COLORS.focus)
+        focus = QColor(COLORS.accent)
         border = focus if emphasis else QColor(COLORS.divider)
-        fill = QColor(COLORS.active if selected else COLORS.surface if grid.pages.split and group % 2
-                      else COLORS.chrome)
+        fill = QColor(COLORS.focus if selected else COLORS.canvas if grid.pages.split and group % 2
+                      else COLORS.caption)
+        text = QColor(COLORS.app)
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QPen(border, BORDER if emphasis else 1))
         painter.setBrush(fill)
         painter.drawRoundedRect(card, RADIUS, RADIUS)
         if grid.pages.split and grid.pages.breaks:
-            painter.setPen(focus if trailing_break else QColor(COLORS.secondary))
+            painter.setPen(focus if trailing_break else text)
             painter.drawText(card.adjusted(9, 2, -9, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft,
                              QCoreApplication.translate("PagePreviews", "PDF {group}").format(group=number(group + 1)))
         top = card.top() + 21
@@ -179,14 +180,14 @@ class PageCard(QStyledItemDelegate):
                 painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
                 painter.drawImage(image_rect, raster.image)
             else:
-                painter.fillRect(image_rect, QColor(COLORS.app))
+                painter.fillRect(image_rect, QColor(COLORS.canvas))
                 painter.setPen(QColor(COLORS.border))
                 painter.drawRect(image_rect.adjusted(0, 0, -1, -1))
                 if page in grid.preview.errors:
-                    painter.setPen(QColor(COLORS.secondary))
+                    painter.setPen(QColor(COLORS.warning))
                     painter.drawText(target, int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWordWrap),
                                      QCoreApplication.translate("PagePreviews", "Thumbnail unavailable"))
-        painter.setPen(QColor(COLORS.primary))
+        painter.setPen(text)
         align = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
         page_text = QCoreApplication.translate("PagePreviews", "Page {page}").format(page=number(page + 1))
         painter.drawText(QRect(card.left(), top + 139, card.width(), 21), align, page_text)
@@ -194,18 +195,18 @@ class PageCard(QStyledItemDelegate):
         if label:
             label_text = QCoreApplication.translate("PagePreviews", "Label {label}").format(label=label)
             label_text = option.fontMetrics.elidedText(label_text, Qt.TextElideMode.ElideRight, card.width() - 12)
-            painter.setPen(QColor(COLORS.secondary))
+            painter.setPen(text)
             painter.drawText(QRect(card.left(), top + 159, card.width(), 16), align, label_text)
         if grid.pages.split and page < grid.pages.count - 1:
             x, y = card.left() + 8, card.bottom() - 18
-            painter.setPen(focus if trailing_break else QColor(COLORS.secondary))
+            painter.setPen(focus if trailing_break else text)
             painter.setBrush(focus if trailing_break else Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(QRect(x, y, 12, 12), 2, 2)
             if trailing_break:
-                painter.setPen(QPen(QColor(COLORS.app), 1.5))
+                painter.setPen(QPen(QColor(COLORS.primary), 1.5))
                 painter.drawLine(x + 3, y + 6, x + 5, y + 8)
                 painter.drawLine(x + 5, y + 8, x + 10, y + 3)
-            painter.setPen(QColor(COLORS.primary))
+            painter.setPen(text)
             painter.drawText(QRect(x + 18, card.bottom() - 34, card.width() - 29, 32),
                              int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
                              | int(Qt.TextFlag.TextWordWrap),

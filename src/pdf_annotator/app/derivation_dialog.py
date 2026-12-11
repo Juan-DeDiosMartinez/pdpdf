@@ -3,9 +3,9 @@
 from pathlib import Path
 
 from PySide6.QtCore import QItemSelection, QItemSelectionModel, QSignalBlocker, Qt, QTimer, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QKeySequence, QPalette, QShortcut
+from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractItemView, QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout,
+    QAbstractItemView, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar, QPushButton,
     QRadioButton, QStackedWidget, QVBoxLayout, QWidget,
 )
@@ -18,12 +18,13 @@ from .document_manager import DocumentManager
 from .document_session import Lifecycle
 from .error_presentation import error_text
 from .localization import number
+from .operational_dialog import OperationalDialog
 from .page_thumbnails import PageGrid
-from .theme import COLORS, GAP, RADIUS
-from .typography import status_font
+from .theme import GAP
+from .typography import display_font, status_font
 
 
-class DerivationDialog(QDialog):
+class DerivationDialog(OperationalDialog):
     def __init__(self, manager: DocumentManager, document_id: str, parent=None) -> None:
         super().__init__(parent)
         self.manager, self.document_id = manager, document_id
@@ -40,19 +41,6 @@ class DerivationDialog(QDialog):
         self.setObjectName("derivationDialog")
         if parent is not None:
             self.setFont(status_font(parent.font()))
-        self.setStyleSheet(f"""
-            QDialog#derivationDialog {{ background: {COLORS.chrome}; }}
-            QListView#derivationPages {{ background: {COLORS.app}; border: 1px solid {COLORS.border};
-                                        border-radius: {RADIUS}px; }}
-            QDialog#derivationDialog QPushButton, QLineEdit#derivationPageInput {{ padding: 1px 6px; }}
-            QListWidget#derivationIntervals::item {{ padding: 2px 6px; }}
-            QPushButton#derivationContinue:enabled {{ background: {COLORS.active}; }}
-            QPushButton#derivationContinue:hover:enabled {{ background: {COLORS.pressed}; }}
-            QFrame#derivationNotice {{
-                background: {COLORS.surface}; border: 1px solid {COLORS.border}; border-radius: {RADIUS}px;
-            }}
-            QLabel#derivationErrorHeading {{ color: {COLORS.warning_text}; font-weight: bold; }}
-        """)
         self.resize(860, 690)
         self.setMinimumSize(510, 505)
 
@@ -60,6 +48,8 @@ class DerivationDialog(QDialog):
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(GAP + 2)
         self.document = QLabel(textFormat=Qt.TextFormat.PlainText)
+        self.document.setWordWrap(True)
+        self.document.setFont(display_font())
         layout.addWidget(self.document)
         self.notice = QFrame()
         self.notice.setObjectName("derivationNotice")
@@ -93,6 +83,7 @@ class DerivationDialog(QDialog):
         self.secondary = self.buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
         self.secondary.setText(self.tr("Close"))
         self.primary.setObjectName("derivationContinue")
+        self.primary.setProperty("primaryAction", True)
         self.primary.clicked.connect(self._next)
         self.buttons.rejected.connect(self.reject)
         layout.addWidget(self.buttons)
@@ -103,6 +94,7 @@ class DerivationDialog(QDialog):
         self.finished.connect(self._clear)
         self.preview_timer = QTimer(self, interval=25)
         self.preview_timer.timeout.connect(self._poll)
+        self.apply_operational_style()
         self.preview_timer.start()
         if self.session.page_count == 1:
             self.extract.setChecked(True)
@@ -417,10 +409,9 @@ class DerivationDialog(QDialog):
             self.result_folder = next(iter(folders)) if len(folders) == 1 else None
             count = len(result.paths)
             self.dest_status.setText(self.tr("PDFs created: {count}.", None, count).format(count=number(count)))
-            palette = self.dest_status.palette()
-            palette.setColor(QPalette.ColorRole.Window, QColor(COLORS.success))
-            self.dest_status.setPalette(palette)
-            self.dest_status.setAutoFillBackground(True)
+            self.dest_status.setProperty("positiveOutcome", True)
+            self.dest_status.style().unpolish(self.dest_status)
+            self.dest_status.style().polish(self.dest_status)
             self.primary.setText(self.tr("Open Folder"))
             self.primary.setVisible(self.result_folder is not None)
             self.secondary.setText(self.tr("Close"))

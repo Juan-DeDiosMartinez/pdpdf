@@ -143,6 +143,13 @@ def _line_icon_pixmap(name: str, color: str, size: int, dpr: float, swatch: str 
         painter.setPen(pen)
     if name == "minimize":
         painter.drawLine(5, 12, 19, 12)
+    elif name in {"zoom-out", "zoom-in"}:
+        pen = painter.pen()
+        pen.setWidthF(2.4)
+        painter.setPen(pen)
+        painter.drawLine(5, 12, 19, 12)
+        if name == "zoom-in":
+            painter.drawLine(12, 5, 12, 19)
     elif name == "maximize":
         painter.drawRoundedRect(6, 6, 12, 12, 0.7, 0.7)
     elif name == "restore":

@@ -14,6 +14,7 @@ class UiColors:
     chrome: str = "#F5EFD6"
     surface: str = "#FFFCF1"
     canvas: str = "#41413D"
+    caption: str = "#30302D"
     white: str = "#FFFFFF"
     accent: str = "#87BED5"
     active: str = "#C4E1EC"
@@ -62,10 +63,11 @@ class SurfaceShadow(QGraphicsEffect):
         self.drawSource(painter)
 
 
-def apply_palette(widget: QWidget) -> None:
+def apply_palette(widget: QWidget, *, dark_dialog: bool = False) -> None:
     palette = widget.palette()
     for role, color in (
-        (QPalette.ColorRole.Window, COLORS.app), (QPalette.ColorRole.WindowText, COLORS.primary),
+        (QPalette.ColorRole.Window, COLORS.canvas if dark_dialog else COLORS.app),
+        (QPalette.ColorRole.WindowText, COLORS.app if dark_dialog else COLORS.primary),
         (QPalette.ColorRole.Base, COLORS.surface), (QPalette.ColorRole.AlternateBase, COLORS.chrome),
         (QPalette.ColorRole.Text, COLORS.primary), (QPalette.ColorRole.Button, COLORS.app),
         (QPalette.ColorRole.ButtonText, COLORS.primary), (QPalette.ColorRole.Highlight, COLORS.accent),
@@ -74,6 +76,8 @@ def apply_palette(widget: QWidget) -> None:
         palette.setColor(role, QColor(color))
     for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText):
         palette.setColor(QPalette.ColorGroup.Disabled, role, QColor(COLORS.disabled))
+    if dark_dialog:
+        palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor(COLORS.divider))
     widget.setPalette(palette)
 
 
@@ -81,7 +85,6 @@ def application_stylesheet(*, welcome: bool = False) -> str:
     caption = COLORS.canvas if welcome else COLORS.accent
     caption_text = COLORS.app if welcome else COLORS.primary
     pane_border = "0" if welcome else f"{BORDER}px solid {COLORS.canvas}"
-    status_border = "1px solid transparent" if welcome else f"1px solid {COLORS.divider}"
     brand_border = "1px solid transparent" if welcome else f"1px solid {COLORS.focus}"
     arrow_resource = SCROLL_ARROW_PATH.as_posix()
     # QSS adds the border widths to each line subcontrol's content size.
@@ -110,14 +113,14 @@ def application_stylesheet(*, welcome: bool = False) -> str:
     QScrollArea#welcomePanel, QWidget#welcomeSurface {{ background: {COLORS.canvas}; }}
     QLabel#welcomeTitle {{ color: {COLORS.accent}; }}
     QLabel#welcomeHint {{ color: {COLORS.app}; }}
-    QStatusBar {{ background: {COLORS.canvas}; border-top: {status_border};
+    QStatusBar {{ background: {COLORS.canvas}; border-top: 1px solid transparent;
                   color: {COLORS.app}; padding: 0 {GAP}px; }}
     QStatusBar::item {{ border: 0; }}
     QLabel#pageCount {{ color: {COLORS.app}; }}
     QMenuBar#documentChromeMenu {{ background: transparent; padding: 2px 0; spacing: 2px; }}
     QWidget#chromeBrand {{ background: transparent; border-right: {brand_border}; }}
     QMenuBar#documentChromeMenu::item {{ background: transparent; border: 1px solid transparent;
-        color: {caption_text}; border-radius: {RADIUS}px; padding: 4px 8px; }}
+        color: {caption_text}; border-radius: {RADIUS}px; padding: 8px 8px 0; }}
     QMenuBar#documentChromeMenu::item:selected {{ color: {COLORS.primary};
         background: {COLORS.active}; border-color: {COLORS.focus}; }}
     QMenuBar#documentChromeMenu::item:pressed {{ color: {COLORS.primary}; background: {COLORS.app}; }}
@@ -195,7 +198,7 @@ def application_stylesheet(*, welcome: bool = False) -> str:
     QSpinBox#contextFontSize {{ padding: 3px; }}
     QToolButton#contextStepButton, QToolButton#viewZoomButton {{ padding: 0; }}
     QWidget#viewZoomRow {{ background: transparent; }}
-    QLabel#viewZoomLabel {{ min-width: 46px; }}
+    QLabel#viewZoomLabel {{ min-width: 46px; color: {COLORS.primary}; }}
     QDockWidget, QListWidget {{ background: {COLORS.chrome}; color: {COLORS.primary}; }}
     QDockWidget::title {{ background: {COLORS.chrome}; padding: 6px 9px;
         border-bottom: {BORDER}px solid {COLORS.border}; }}
@@ -260,4 +263,71 @@ def application_stylesheet(*, welcome: bool = False) -> str:
     QScrollBar[documentScrollBar="true"]::down-arrow {{ image: url("{arrow_resource}/arrow-down.png"); }}
     QScrollBar[documentScrollBar="true"]::left-arrow {{ image: url("{arrow_resource}/arrow-left.png"); }}
     QScrollBar[documentScrollBar="true"]::right-arrow {{ image: url("{arrow_resource}/arrow-right.png"); }}
+    """
+
+
+def operational_dialog_stylesheet() -> str:
+    return application_stylesheet() + f"""
+    QDialog[operationalDialog="true"] {{ background: {COLORS.canvas}; color: {COLORS.app}; }}
+    QLabel[operationalControl="true"], QCheckBox[operationalControl="true"], QRadioButton[operationalControl="true"] {{
+        color: {COLORS.app}; }}
+    QLabel[operationalControl="true"]:disabled, QCheckBox[operationalControl="true"]:disabled,
+    QRadioButton[operationalControl="true"]:disabled {{ color: {COLORS.divider}; }}
+    QCheckBox[operationalControl="true"]::indicator, QRadioButton[operationalControl="true"]::indicator {{
+        width: 10px; height: 10px; background: {COLORS.canvas}; border: 2px solid {COLORS.app}; }}
+    QCheckBox[operationalControl="true"]::indicator {{ border-radius: 2px; }}
+    QRadioButton[operationalControl="true"]::indicator {{ border-radius: 7px; }}
+    QCheckBox[operationalControl="true"]::indicator:checked,
+    QRadioButton[operationalControl="true"]::indicator:checked {{ background: {COLORS.accent}; }}
+    QCheckBox[operationalControl="true"]::indicator:hover,
+    QRadioButton[operationalControl="true"]::indicator:hover {{
+        border-color: {COLORS.accent}; background: {COLORS.focus}; }}
+    QCheckBox[operationalControl="true"]::indicator:checked:hover,
+    QRadioButton[operationalControl="true"]::indicator:checked:hover {{ background: {COLORS.active}; }}
+    QCheckBox[operationalControl="true"]::indicator:pressed,
+    QRadioButton[operationalControl="true"]::indicator:pressed {{ background: {COLORS.pressed}; }}
+    QCheckBox[operationalControl="true"]::indicator:focus,
+    QRadioButton[operationalControl="true"]::indicator:focus {{ border-color: {COLORS.accent}; }}
+    QCheckBox[operationalControl="true"]::indicator:disabled,
+    QRadioButton[operationalControl="true"]::indicator:disabled {{ border-color: {COLORS.divider}; }}
+    QCheckBox[operationalControl="true"]::indicator:checked:disabled,
+    QRadioButton[operationalControl="true"]::indicator:checked:disabled {{ background: {COLORS.divider}; }}
+    QLineEdit[operationalControl="true"], QPlainTextEdit[operationalControl="true"],
+    QSpinBox[operationalControl="true"] {{ background: {COLORS.app}; }}
+    QLineEdit[operationalControl="true"]:disabled, QPlainTextEdit[operationalControl="true"]:disabled,
+    QSpinBox[operationalControl="true"]:disabled {{ background: {COLORS.chrome}; }}
+    QComboBox[operationalField="true"] {{ background: {COLORS.app}; color: {COLORS.primary};
+        border: {BORDER}px solid {COLORS.border}; border-radius: {RADIUS}px; padding: 3px 23px 3px 6px; }}
+    QComboBox[operationalField="true"]:hover {{ background: {COLORS.hover}; }}
+    QComboBox[operationalField="true"]:focus {{ border-color: {COLORS.focus}; }}
+    QComboBox[operationalField="true"]:on {{ background: {COLORS.active}; }}
+    QComboBox[operationalField="true"]:disabled {{ background: {COLORS.chrome};
+        color: {COLORS.disabled}; border-color: {COLORS.divider}; }}
+    QComboBox[operationalField="true"]::drop-down {{ subcontrol-origin: padding;
+        subcontrol-position: top right; width: 22px; border: 0; }}
+    QComboBox[operationalField="true"]::down-arrow {{
+        image: url("{SCROLL_ARROW_PATH.as_posix()}/arrow-down.png"); width: 9px; height: 9px; }}
+    QComboBox[operationalField="true"] QAbstractItemView {{ background: {COLORS.app};
+        color: {COLORS.primary}; selection-background-color: {COLORS.active};
+        selection-color: {COLORS.primary}; border: 1px solid {COLORS.border}; }}
+    QListWidget[operationalList="true"] {{ background: {COLORS.caption}; color: {COLORS.app};
+        border: 1px solid {COLORS.divider}; border-radius: {RADIUS}px; }}
+    QListWidget[operationalList="true"]::item {{ padding: 2px 6px; }}
+    QListWidget[operationalList="true"]::item:hover {{ background: {COLORS.focus}; color: {COLORS.app}; }}
+    QListWidget[operationalList="true"]::item:selected {{ background: {COLORS.active}; color: {COLORS.primary}; }}
+    QListWidget[operationalList="true"]::item:focus {{ border: 1px solid {COLORS.accent}; }}
+    QListView#derivationPages {{ background: {COLORS.caption}; border: 1px solid {COLORS.divider};
+        border-radius: {RADIUS}px; }}
+    QListView#derivationPages QScrollBar {{ background: {COLORS.canvas}; }}
+    QListView#derivationPages QScrollBar::handle {{ border-color: {COLORS.border}; }}
+    QDialog#derivationDialog QPushButton, QLineEdit#derivationPageInput {{ padding: 1px 6px; }}
+    QPushButton[primaryAction="true"]:enabled {{ background: {COLORS.accent}; }}
+    QPushButton[primaryAction="true"]:hover:enabled {{ background: {COLORS.active}; }}
+    QPushButton[primaryAction="true"]:pressed:enabled {{ background: {COLORS.pressed}; }}
+    QFrame#derivationNotice {{ background: {COLORS.caption}; border: 1px solid {COLORS.divider};
+        border-radius: {RADIUS}px; }}
+    QLabel#derivationErrorHeading {{ color: {COLORS.warning}; font-weight: bold; }}
+    QLabel[positiveOutcome="true"] {{ background: {COLORS.success}; color: {COLORS.primary}; }}
+    QProgressBar[operationalControl="true"] {{ border: 1px solid {COLORS.border}; background: {COLORS.caption}; }}
+    QProgressBar[operationalControl="true"]::chunk {{ background: {COLORS.accent}; }}
     """

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontInfo, QHoverEvent, QIcon, QImage
+from PySide6.QtGui import QColor, QFont, QFontInfo, QHoverEvent, QIcon, QImage, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QLabel, QMenuBar, QScrollBar, QStyle,
                                QStyleOptionSlider, QTabBar, QToolBar, QWidgetAction)
@@ -138,6 +138,43 @@ def test_view_menu_owns_existing_layout_and_zoom_actions_per_active_tab(chrome_w
     assert window.zoom_label.text() == "110%"
     assert window.chrome_menu_bar.isVisible()
     assert second_session.document_revision == first_session.document_revision == 0
+
+
+def test_menu_alignment_and_zoom_glyphs_follow_their_existing_hit_areas(chrome_window, app):
+    window, first, _ = chrome_window
+    _, view = _open(window, first)
+    bar = window.chrome_menu_bar
+    brand = window.chrome_brand_name
+    wordmark = brand.grab().toImage()
+    # The wordmark's "df" gives the baseline without the descenders of its p's.
+    bottom = max(y for y in range(wordmark.height()) for x in range(2 * wordmark.width() // 3, wordmark.width())
+                 if wordmark.pixelColor(x, y).lightness() < 45)
+    baseline = brand.mapTo(bar, QPoint()).y() + bottom
+    geometry = [bar.actionGeometry(action) for action in bar.actions()]
+    for action, rect in zip(bar.actions(), geometry):
+        image = bar.grab(rect).toImage()
+        ink = max(y for y in range(image.height()) for x in range(image.width())
+                  if image.pixelColor(x, y) == QColor(COLORS.primary))
+        assert abs(ink + rect.y() - baseline) <= 1
+        assert bar.actionAt(rect.center()) is action
+        QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=rect.center())
+        wait_until(action.menu().isVisible)
+        popup = action.menu().grab().toImage()
+        assert popup.pixelColor(5, popup.height() // 2) == QColor(COLORS.app)
+        action.menu().hide()
+        app.processEvents()
+    assert [bar.actionGeometry(action) for action in bar.actions()] == geometry
+    assert window.zoom_label.palette().color(QPalette.ColorRole.WindowText) == QColor(COLORS.primary)
+    minus, plus = window.view_zoom_out_button, window.view_zoom_in_button
+    for button in (minus, plus):
+        assert button.size() == QSize(24, 24)
+        assert button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
+        assert button.accessibleName() and not button.icon().isNull()
+    minus_glyph, plus_glyph = (button.icon().pixmap(18, 18).toImage() for button in (minus, plus))
+    assert minus_glyph.pixelColor(9, 5).alpha() == 0 < plus_glyph.pixelColor(9, 5).alpha()
+    plus.click()
+    minus.click()
+    assert window.zoom_label.text() == "100%" and view.session.ui.zoom == pytest.approx(1.0)
 
 
 def test_compact_chrome_keeps_tab_switch_close_and_overflow_controls(chrome_window):
@@ -360,6 +397,12 @@ def test_contextual_chrome_restores_welcome_surfaces_and_branding(chrome_window,
     assert not contains_color(wordmark_area, "#101010")
     session, view = _open(window, path)
     check_chrome(False)
+    frame = window.grab().toImage()
+    seam = round(window.statusBar().y() * frame.devicePixelRatio())
+    gutter = round((view.viewport().mapTo(window, QPoint()).x() + 1) * frame.devicePixelRatio())
+    seam_colors = [frame.pixelColor(gutter, y).name()
+                   for y in range(seam - 2, seam + 3)]
+    assert seam_colors == [COLORS.canvas.lower()] * 5
     assert view.frameWidth() == 0
     assert view.viewport().grab().toImage().pixelColor(0, 0) == QColor(COLORS.canvas)
     palette = window.annotation_palette

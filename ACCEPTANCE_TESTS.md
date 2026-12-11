@@ -1969,3 +1969,11 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
   estratta in un ambiente separato. Includere il redesign bilingue e la
   configurazione dei due profili di revisione. Registrare gli esiti sulla
   candidata effettiva prima della pubblicazione.
+
+## M42.2 — Pubblicazione e installazione stabile di v0.22.0
+
+- **Pubblicazione PASS.** Collaudo complessivo della candidata confermato
+  dall’utente, tag sul commit compilato e cinque asset pubblici verificati.
+- **Installazione stabile PASS per le verifiche statiche.** Inventario
+  della v0.22.0 e backup v0.21.0 verificati. Collegamenti, integrazione
+  Apri con, associazione PDF e profilo conservati. [Rapporto M42.2](M42_2_REPORT.md)

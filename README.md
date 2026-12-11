@@ -21,11 +21,8 @@ preserving the original page text.
 
 ## Download and run on Windows
 
-[Download pdpdf v0.21.0 for Windows x64](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/download/v0.21.0/pdpdf-0.21.0-windows-x64.zip) ·
-[Release notes and checksums](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.21.0)
-
-The [v0.22.0 candidate notes](RELEASE_NOTES_0_22_0.md) cover the interface
-redesign and the more selective multimodal review profile.
+[Download pdpdf v0.22.0 for Windows x64](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/download/v0.22.0/pdpdf-0.22.0-windows-x64.zip) ·
+[Release notes and checksums](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.22.0)
 
 The historical [fuPDF v0.20.1 release](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.20.1)
 uses the original archive and executable names.

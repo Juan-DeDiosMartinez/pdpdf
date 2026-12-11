@@ -1190,3 +1190,10 @@ e associazione PDF predefinita conservata.
 Consolidamento del redesign approvato e del prompt multimodale più
 selettivo. Preparazione portabile Windows x64 Windowed con CRT di sistema,
 da un commit esatto. Collaudo della candidata prima della pubblicazione.
+
+### M42.2 — Pubblicazione di pdpdf v0.22.0
+
+Collaudo manuale della candidata confermato dall’utente. Release Latest
+dal commit compilato e cinque asset pubblici verificati per SHA-256.
+Installazione stabile aggiornata con backup verificato di v0.21.0.
+[Rapporto M42.2](M42_2_REPORT.md)

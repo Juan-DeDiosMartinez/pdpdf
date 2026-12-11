@@ -1,4 +1,4 @@
-# pdpdf v0.22.0 release candidate
+# pdpdf v0.22.0 release notes
 
 ## Interface and visual identity
 
@@ -15,8 +15,7 @@
   evident errors in the subject matter. The textual review profile keeps
   its existing prompt and both profiles retain the existing review contract.
 
-## Windows candidate
+## Windows portable build
 
 The portable x64 Windowed build uses the system Microsoft Visual C++
-Redistributable. Keep `_internal` next to `pdpdf.exe`. The candidate
-awaits manual qualification before publication.
+Redistributable. Keep `_internal` next to `pdpdf.exe`.

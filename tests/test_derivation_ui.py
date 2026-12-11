@@ -126,6 +126,7 @@ def test_progressive_grid_resize_scroll_and_cleanup(window, tmp_path, pdf_fixtur
     dialog.resize(530, 560)
     wait_until(lambda: dialog.grid.visualRect(dialog.grid.pages.index(first_row - 1)).y()
                > dialog.grid.visualRect(dialog.grid.pages.index(0)).y())
+    assert dialog.grid.viewport().height() >= dialog.grid.gridSize().height()
     distant = dialog.grid.pages.index(319)
     wait_until(lambda: dialog.grid.visualRect(distant).isValid())
     dialog.grid.scrollTo(distant, dialog.grid.ScrollHint.PositionAtCenter)

@@ -14,7 +14,8 @@ from ..services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, P
 from .document_session import Lifecycle
 from .localization import LANGUAGES, number, presentation_locale
 from .review_controller import ReviewController
-from .ui_chrome import COLORS, icon
+from .theme import COLORS
+from .ui_chrome import icon
 
 
 MODEL_NAMES = {SOL_MODEL: "GPT-6.1 Sol", TERRA_MODEL: "GPT-6.1 Terra"}

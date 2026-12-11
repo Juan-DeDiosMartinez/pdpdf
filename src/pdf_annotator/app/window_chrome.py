@@ -4,11 +4,12 @@ import logging
 import sys
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QMenuBar, QStackedWidget, QTabWidget,
                                QToolButton, QWidget)
 
-from .ui_chrome import CHROME, icon
+from .theme import COLORS
+from .ui_chrome import icon
 
 
 def _prefer_native_corners(window: QWidget) -> None:
@@ -43,14 +44,12 @@ class WindowChrome(QObject):
     def __init__(self, window: QWidget, tabs: QTabWidget, menu: QMenuBar) -> None:
         super().__init__(window)
         self.window, self.tabs, self.menu = window, tabs, menu
+        self._welcome = False
         self.tab_bar = tabs.tabBar()
         flags = window.windowFlags() & ~(Qt.WindowType.ExpandedClientAreaHint
                                         | Qt.WindowType.NoTitleBarBackgroundHint
                                         | Qt.WindowType.CustomizeWindowHint)
         window.setWindowFlags(flags | Qt.WindowType.FramelessWindowHint)
-        palette = window.palette()
-        palette.setColor(QPalette.ColorRole.Window, QColor(CHROME.background))
-        window.setPalette(palette)
         window.setAutoFillBackground(True)
         window.setMouseTracking(True)
         self.controls = QWidget(tabs)
@@ -97,7 +96,7 @@ class WindowChrome(QObject):
         button = QToolButton(self.controls)
         button.setObjectName("windowCaptionButton")
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        button.setIcon(icon(glyph, color=CHROME.primary))
+        button.setIcon(icon(glyph))
         button.setIconSize(QSize(20, 20))
         button.setFixedSize(40, self.menu.height())
         button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
@@ -107,13 +106,23 @@ class WindowChrome(QObject):
 
     def _sync_window_state(self) -> None:
         maximized = self.window.isMaximized()
-        self.maximize_button.setIcon(icon("restore" if maximized else "maximize", color=CHROME.primary))
+        self.maximize_button.setIcon(self._caption_icon("restore" if maximized else "maximize"))
         name = self.tr("Restore") if maximized else self.tr("Maximize")
         self.maximize_button.setToolTip(name)
         self.maximize_button.setAccessibleName(name)
         border = 0 if maximized or self.window.isFullScreen() else self.RESIZE_BORDER
         self.window.setContentsMargins(border, border, border, border)
         self._layout_resize_handles()
+
+    def _caption_icon(self, glyph: str) -> QIcon:
+        return icon(glyph, color=COLORS.app if self._welcome else COLORS.primary,
+                    disabled_color=COLORS.divider if self._welcome else COLORS.disabled)
+
+    def set_welcome(self, visible: bool) -> None:
+        self._welcome = visible
+        self.minimize_button.setIcon(self._caption_icon("minimize"))
+        self.maximize_button.setIcon(self._caption_icon("restore" if self.window.isMaximized() else "maximize"))
+        self.close_button.setIcon(self._caption_icon("close"))
 
     def _layout_resize_handles(self) -> None:
         # A cursor on the window itself would be inherited by its content.

@@ -1,13 +1,14 @@
 """The empty document surface, hosted below the existing tab chrome."""
 
 from PySide6.QtCore import QEvent, QObject, QSize, Qt
-from PySide6.QtGui import QAction, QFont, QIcon
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import (QLabel, QPushButton, QScrollArea, QSizePolicy, QSpacerItem,
                                QVBoxLayout, QWidget)
 
-from .branding import APPLICATION_NAME, ICON_PATH, application_version
-from .typography import status_font
-from .ui_chrome import CHROME, icon
+from .branding import APPLICATION_NAME, LOGO_DARK_PATH, application_version
+from .theme import GAP, SHADOW_OFFSET, SurfaceShadow
+from .typography import WELCOME_TITLE_SIZE, display_font, status_font
+from .ui_chrome import icon
 
 
 class WelcomePanel(QScrollArea):
@@ -18,16 +19,6 @@ class WelcomePanel(QScrollArea):
         self.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setWidgetResizable(True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setStyleSheet(f"""
-            QScrollArea#welcomePanel, QWidget#welcomeSurface {{ background: {CHROME.background}; }}
-            QLabel#welcomeTitle {{ color: {CHROME.primary}; }}
-            QLabel#welcomeHint {{ color: {CHROME.secondary}; }}
-            QPushButton#welcomeOpen {{ background: {CHROME.accent}; color: {CHROME.background};
-                border: 1px solid transparent; border-radius: 8px; padding: 8px 14px; font-weight: 600; }}
-            QPushButton#welcomeOpen:hover {{ background: {CHROME.accent_hover}; }}
-            QPushButton#welcomeOpen:pressed {{ background: {CHROME.accent_pressed}; }}
-            QPushButton#welcomeOpen:focus {{ border-color: {CHROME.primary}; }}
-        """)
         surface = QWidget()
         surface.setObjectName("welcomeSurface")
         self.setWidget(surface)
@@ -39,20 +30,17 @@ class WelcomePanel(QScrollArea):
         group = QVBoxLayout()
         group.setSpacing(0)
         logo = QLabel()
-        # The official ICO is already cropped from the original PNG and shipped.
-        logo.setPixmap(QIcon(str(ICON_PATH)).pixmap(QSize(90, 90), 3.0))
-        logo.setFixedSize(90, 90)
+        logo.setObjectName("welcomeLogo")
+        logo.setPixmap(QIcon(str(LOGO_DARK_PATH)).pixmap(QSize(200, 89), 3.0))
+        logo.setFixedSize(200, 89)
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         group.addWidget(logo, alignment=center)
         group.addSpacing(10)
         title = QLabel(self.tr("Open a PDF"))
         title.setObjectName("welcomeTitle")
-        title_font = QFont(self.font())
-        title_font.setPixelSize(26)
-        title_font.setWeight(QFont.Weight.DemiBold)
-        title.setFont(title_font)
+        title.setFont(display_font(WELCOME_TITLE_SIZE))
         group.addWidget(title, alignment=center)
-        group.addSpacing(4)
+        group.addSpacing(GAP)
         hint = QLabel(self.tr("Drag a document into this window"))
         hint.setObjectName("welcomeHint")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -60,11 +48,13 @@ class WelcomePanel(QScrollArea):
         group.addSpacing(12)
         self.open_button = QPushButton(self.tr("Open PDF…"))
         self.open_button.setObjectName("welcomeOpen")
-        self.open_button.setIcon(icon("open-folder", size=18, color=CHROME.background))
+        self.open_button.setIcon(icon("open-folder", size=18))
         self.open_button.setIconSize(QSize(18, 18))
+        self.open_button.setFont(display_font())
+        self.open_button.setGraphicsEffect(SurfaceShadow(self.open_button))
         self.open_button.clicked.connect(open_action.trigger)
         group.addWidget(self.open_button, alignment=center)
-        group.addSpacing(6)
+        group.addSpacing(GAP + SHADOW_OFFSET)
         shortcut = QLabel(open_action.shortcut().toString())
         shortcut.setObjectName("welcomeHint")
         shortcut.setFont(status_font(self.font()))

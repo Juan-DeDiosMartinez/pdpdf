@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QDockWidget, QFrame, QHBoxLayout, QLabel, QListWi
 
 from .document_session import DocumentSession
 from .localization import number, pdf_date
-from .ui_chrome import COLORS
+from .theme import COLORS, RADIUS
 from ..domain.results import HistoryDelta
 from ..domain.annotation_inventory import AnnotationSummary, is_attached_reply
 
@@ -196,7 +196,8 @@ class _ExpandedCard(QWidget):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(COLORS.active))
             # Leave the row join to the viewport, as in the collapsed delegate.
-            painter.drawRoundedRect(QRectF(self.rect()).adjusted(0, _ROW_INSET, 0, -_ROW_INSET), 6, 6)
+            painter.drawRoundedRect(QRectF(self.rect()).adjusted(0, _ROW_INSET, 0, -_ROW_INSET),
+                                    RADIUS, RADIUS)
 
 
 class _AnnotationList(QListWidget):
@@ -204,10 +205,8 @@ class _AnnotationList(QListWidget):
     expand_current = Signal()
 
     def paintEvent(self, event) -> None:
-        color = QColor(COLORS.chrome)
-        color.setAlpha(238)
         with QPainter(self.viewport()) as painter:
-            painter.fillRect(event.rect(), color)
+            painter.fillRect(event.rect(), QColor(COLORS.chrome))
         super().paintEvent(event)
         first = self.indexAt(QPoint(self.viewport().width() // 2, event.rect().top()))
         if not first.isValid():
@@ -216,8 +215,7 @@ class _AnnotationList(QListWidget):
             transform = painter.deviceTransform()
             scale, offset = transform.m22(), transform.dy()
             pixel = 1 / scale
-            color = QColor(COLORS.primary)
-            color.setAlpha(26)
+            color = QColor(COLORS.divider)
             for row in range(first.row(), self.count() - 1):
                 rect = self.visualItemRect(self.item(row))
                 if rect.top() > event.rect().bottom():

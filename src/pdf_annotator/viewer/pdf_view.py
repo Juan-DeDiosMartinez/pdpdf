@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QMenu, QPlainT
 
 from ..app.document_session import DocumentSession, Lifecycle
 from ..app.localization import number
+from ..app.theme import COLORS
 from ..domain.annotation_commands import (CommandContext, CommandSource,
                                            CreateHighlight, CreateInk,
                                            CreateFreeText, DeleteAnnotation, MoveFreeText, MoveInk,
@@ -2178,10 +2179,9 @@ class PdfView(QAbstractScrollArea):
         painter = QPainter(self.viewport())
         try:
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-            background = QColor("#595c61")
-            painter.fillRect(event.rect(), background)
+            painter.fillRect(event.rect(), QColor(COLORS.canvas))
             if self.error_message:
-                painter.setPen(QColor("white"))
+                painter.setPen(QColor(COLORS.warning))
                 painter.drawText(self.viewport().rect().adjusted(12, 0, -12, 0),
                                  int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWordWrap), self.error_message)
                 return
@@ -2224,7 +2224,7 @@ class PdfView(QAbstractScrollArea):
                                 painted = True
                     painter.restore()
                 if not painted:
-                    painter.setPen(QColor("#686868"))
+                    painter.setPen(QColor(COLORS.secondary))
                     pattern = (self.tr("Could not display page {page}.")
                                if index in self.scheduler.errors else self.tr("Page {page}"))
                     message = pattern.format(page=number(index + 1))

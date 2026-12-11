@@ -15,6 +15,9 @@ from .. import APPLICATION_NAME
 ICON_PATH = Path(__file__).resolve().parents[1] / "assets/branding/pdpdf.png"
 WINDOW_ICON_PATH = ICON_PATH.with_suffix(".ico")
 WORDMARK_PATH = ICON_PATH.with_name("pdpdf-wordmark.png")
+WORDMARK_DARK_PATH = ICON_PATH.with_name("pdpdf-wordmark-dark.png")
+LOGO_PATH = ICON_PATH.with_name("pdpdf-logo.png")
+LOGO_DARK_PATH = ICON_PATH.with_name("pdpdf-logo-dark.png")
 
 
 def application_version() -> str:

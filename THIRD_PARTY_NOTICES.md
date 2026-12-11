@@ -94,14 +94,15 @@ e offerti con accesso equivalente a sorgenti e binario.
   la licenza SIL OFL 1.1.
   [Avviso distribuito](src/pdf_annotator/assets/fonts/COURIER_PRIME_OFL.txt) · [Sorgenti Courier Prime](https://github.com/quoteunquoteapps/CourierPrime)
 - Le icone dell'interfaccia disegnate in codice seguono la verifica dei diritti
-  sui contributi al progetto. Segoe UI è usato come font di sistema Windows.
+  sui contributi al progetto.
   [Icone disegnate nel codice](src/pdf_annotator/app/ui_chrome.py)
 
 ### Branding pdpdf
 
-Il simbolo e il wordmark pdpdf sono stati forniti dal titolare del progetto.
-I master SVG e i PNG trasparenti sono in `src/pdf_annotator/assets/branding/`.
-L’ICO pdpdf deriva dal PNG del simbolo mediante `packaging/windows/prepare.py`.
+Il simbolo, il wordmark e il logo completo pdpdf sono stati forniti dal
+titolare del progetto. I tre master SVG e i PNG trasparenti sono in
+`src/pdf_annotator/assets/branding/`. `packaging/windows/prepare.py` genera i
+PNG dai master e l’ICO multirisoluzione dal simbolo.
 
 ### Branding storico fuPDF
 

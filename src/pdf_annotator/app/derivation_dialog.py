@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from PySide6.QtCore import QItemSelection, QItemSelectionModel, QSignalBlocker, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
+from PySide6.QtGui import QColor, QDesktopServices, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView, QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar, QPushButton,
@@ -19,7 +19,8 @@ from .document_session import Lifecycle
 from .error_presentation import error_text
 from .localization import number
 from .page_thumbnails import PageGrid
-from .ui_chrome import COLORS
+from .theme import COLORS, GAP, RADIUS
+from .typography import status_font
 
 
 class DerivationDialog(QDialog):
@@ -38,38 +39,26 @@ class DerivationDialog(QDialog):
         self.setWindowModality(Qt.WindowModality.WindowModal)
         self.setObjectName("derivationDialog")
         if parent is not None:
-            self.setFont(parent.font())
+            self.setFont(status_font(parent.font()))
         self.setStyleSheet(f"""
             QDialog#derivationDialog {{ background: {COLORS.chrome}; }}
             QListView#derivationPages {{ background: {COLORS.app}; border: 1px solid {COLORS.border};
-                                        border-radius: 6px; }}
-            QListView#derivationPages QScrollBar:vertical {{ background: {COLORS.chrome}; width: 10px; }}
-            QListView#derivationPages QScrollBar::handle:vertical {{
-                background: {COLORS.disabled}; border-radius: 4px; min-height: 26px;
-            }}
-            QListView#derivationPages QScrollBar::add-line:vertical,
-            QListView#derivationPages QScrollBar::sub-line:vertical {{ height: 0px; }}
-            QDialog#derivationDialog QRadioButton::indicator {{
-                width: 12px; height: 12px; border: 1px solid {COLORS.secondary}; border-radius: 7px;
-            }}
-            QDialog#derivationDialog QRadioButton::indicator:checked {{
-                border-color: {COLORS.accent};
-                background: qradialgradient(cx:0.5, cy:0.5, radius:0.5, fx:0.5, fy:0.5,
-                    stop:0.55 {COLORS.accent}, stop:0.62 {COLORS.chrome});
-            }}
+                                        border-radius: {RADIUS}px; }}
+            QDialog#derivationDialog QPushButton, QLineEdit#derivationPageInput {{ padding: 1px 6px; }}
+            QListWidget#derivationIntervals::item {{ padding: 2px 6px; }}
             QPushButton#derivationContinue:enabled {{ background: {COLORS.active}; }}
             QPushButton#derivationContinue:hover:enabled {{ background: {COLORS.pressed}; }}
             QFrame#derivationNotice {{
-                background: {COLORS.surface}; border: 1px solid {COLORS.border}; border-radius: 6px;
+                background: {COLORS.surface}; border: 1px solid {COLORS.border}; border-radius: {RADIUS}px;
             }}
-            QLabel#derivationErrorHeading {{ color: #FFC9BD; font-weight: bold; }}
+            QLabel#derivationErrorHeading {{ color: {COLORS.warning_text}; font-weight: bold; }}
         """)
         self.resize(860, 690)
         self.setMinimumSize(510, 505)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
-        layout.setSpacing(8)
+        layout.setSpacing(GAP + 2)
         self.document = QLabel(textFormat=Qt.TextFormat.PlainText)
         layout.addWidget(self.document)
         self.notice = QFrame()
@@ -124,6 +113,7 @@ class DerivationDialog(QDialog):
         self.config = QWidget()
         layout = QVBoxLayout(self.config)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(GAP)
         modes = QHBoxLayout()
         self.split = QRadioButton(self.tr("Split PDF"))
         self.extract = QRadioButton(self.tr("Extract Pages"))
@@ -160,7 +150,7 @@ class DerivationDialog(QDialog):
         self.intervals = QListWidget()
         self.intervals.setObjectName("derivationIntervals")
         self.intervals.setAccessibleName(self.tr("Page ranges for the resulting PDFs"))
-        self.intervals.setMaximumHeight(82)
+        self.intervals.setMaximumHeight(66)
         self.intervals.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         layout.addWidget(self.intervals)
         policy_notice = QLabel(
@@ -427,6 +417,10 @@ class DerivationDialog(QDialog):
             self.result_folder = next(iter(folders)) if len(folders) == 1 else None
             count = len(result.paths)
             self.dest_status.setText(self.tr("PDFs created: {count}.", None, count).format(count=number(count)))
+            palette = self.dest_status.palette()
+            palette.setColor(QPalette.ColorRole.Window, QColor(COLORS.success))
+            self.dest_status.setPalette(palette)
+            self.dest_status.setAutoFillBackground(True)
             self.primary.setText(self.tr("Open Folder"))
             self.primary.setVisible(self.result_folder is not None)
             self.secondary.setText(self.tr("Close"))

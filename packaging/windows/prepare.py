@@ -9,10 +9,18 @@ import tomllib
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRect, Qt
 from PySide6.QtGui import QImage, QPainter
+from PySide6.QtSvg import QSvgRenderer
 
 
 ROOT = Path(__file__).resolve().parents[2]
 SIZES = (16, 24, 32, 48, 64, 128, 256)
+BRANDING_IMAGES = (
+    ("pdpdf-icon.svg", "pdpdf.png"),
+    ("pdpdf-wordmark.svg", "pdpdf-wordmark.png"),
+    ("pdpdf-logo.svg", "pdpdf-logo.png"),
+    ("pdpdf-wordmark-dark.svg", "pdpdf-wordmark-dark.png"),
+    ("pdpdf-logo-dark.svg", "pdpdf-logo-dark.png"),
+)
 
 
 def check_environment(root: Path = ROOT) -> None:
@@ -88,6 +96,20 @@ def icon_bytes(source: Path) -> bytes:
     return struct.pack("<HHH", 0, 1, len(frames)) + b"".join(entries + frames)
 
 
+def rasterize_branding(source: Path) -> QImage:
+    renderer = QSvgRenderer(str(source))
+    bounds = renderer.viewBox()
+    if not renderer.isValid() or bounds.isEmpty():
+        raise ValueError(f"Cannot decode branding master: {source.name}")
+    image = QImage(bounds.size() * 3, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    image.setDotsPerMeterX(3780)
+    image.setDotsPerMeterY(3780)
+    with QPainter(image) as painter:
+        renderer.render(painter)
+    return image
+
+
 def version_resource(version: str) -> str:
     parts = tuple(int(part) for part in version.split("."))
     if len(parts) != 3 or any(not 0 <= part <= 65535 for part in parts):
@@ -111,9 +133,7 @@ VSVersionInfo(
 def prepare(root: Path = ROOT) -> None:
     assets = root / "src/pdf_annotator/assets"
     branding = assets / "branding"
-    icon = branding / "pdpdf.png"
-    required = [icon, icon.with_suffix(".svg"), branding / "pdpdf-wordmark.png",
-                branding / "pdpdf-wordmark.svg"]
+    required = [branding / master for master, _ in BRANDING_IMAGES]
     required += [assets / "fonts" / f"{family}-{style}.ttf"
                  for family in ("SourceSans3", "CourierPrime")
                  for style in ("Regular", "Bold", "Italic", "BoldItalic")]
@@ -122,6 +142,10 @@ def prepare(root: Path = ROOT) -> None:
     for path in required:
         if not path.is_file():
             raise FileNotFoundError(f"Required packaging resource missing: {path}")
+    for master, output in BRANDING_IMAGES:
+        if not rasterize_branding(branding / master).save(str(branding / output)):
+            raise RuntimeError(f"Cannot save branding image: {output}")
+    icon = branding / "pdpdf.png"
     icon.with_suffix(".ico").write_bytes(icon_bytes(icon))
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     (root / "packaging/windows/version_info.txt").write_text(

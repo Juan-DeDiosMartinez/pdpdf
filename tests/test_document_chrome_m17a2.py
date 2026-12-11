@@ -3,15 +3,16 @@
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QImage
+from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QFontInfo, QHoverEvent, QIcon, QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QAbstractButton, QLabel, QMenuBar, QTabBar, QToolBar, QWidgetAction
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QLabel, QMenuBar, QScrollBar, QStyle,
+                               QStyleOptionSlider, QTabBar, QToolBar, QWidgetAction)
 
 from pdf_annotator.app.main_window import MainWindow
 from pdf_annotator.app import typography
 from pdf_annotator.app.branding import ICON_PATH, WORDMARK_PATH
-from pdf_annotator.app.ui_chrome import CHROME, COLORS
+from pdf_annotator.app.theme import COLORS, SCROLLBAR, application_stylesheet
 from pdf_annotator.viewer.layout_engine import LayoutMode
 from tests.conftest import close_window_discard, wait_until
 from tests.test_m6_viewer import _open
@@ -40,7 +41,8 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
     assert menu.isVisible()
     assert menu.height() > 0
     assert menu.minimumHeight() > 0
-    for widget in (menu, window.file_menu, window.tabs.tabBar(), window.find_bar):
+    assert menu.font().family() == typography.DISPLAY_FAMILY
+    for widget in (window.file_menu, window.tabs.tabBar(), window.find_bar):
         assert widget.font().family() == window.font().family()
     assert menu.cornerWidget(Qt.Corner.TopLeftCorner) is window.chrome_brand
     assert window.chrome_brand_name.accessibleName() == "pdpdf"
@@ -72,8 +74,8 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
         # Sample beside the welcome content, below the caption.
         x = image.width() // 4
         top = round(window.welcome.mapTo(window, QPoint()).y() * pixmap.devicePixelRatio())
-        assert all(image.pixelColor(x, y) == QColor(CHROME.background)
-                   for y in range(top, image.height()))
+        bottom = top + round(window.welcome.height() * pixmap.devicePixelRatio())
+        assert all(image.pixelColor(x, y) == QColor(COLORS.canvas) for y in range(top, bottom))
 
     assert_flat_empty_window()
     assert window.welcome.isVisible()
@@ -208,8 +210,9 @@ def test_qt_chrome_owns_caption_controls_and_background_move(chrome_window, monk
     assert flags & Qt.WindowType.WindowType_Mask == Qt.WindowType.Window
     assert handle.title() == "pdpdf"
     assert not window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-    background = window.grab().toImage().pixelColor(0, 0)
-    assert background.alpha() == 255 and background.name().upper() == CHROME.background.upper()
+    frame = window.grab().toImage()
+    assert frame.pixelColor(frame.width() // 2, 0) == QColor(COLORS.border)
+    assert frame.pixelColor(frame.width() // 2, 3) == QColor(COLORS.canvas)
     assert window.mask().isEmpty()
     assert window.tabs.mapTo(window, QPoint()).y() == chrome.RESIZE_BORDER
     assert window.tabs.cornerWidget(Qt.Corner.TopRightCorner) is chrome.controls
@@ -247,34 +250,211 @@ def test_qt_chrome_owns_caption_controls_and_background_move(chrome_window, monk
     wait_until(lambda: window.manager.is_shutdown and not window.isVisible())
 
 
-@pytest.mark.parametrize(("recognized", "expected"), [
-    (("Segoe UI Variable", "Segoe UI"), "Segoe UI Variable"),
-    (("Segoe UI",), "Segoe UI"),
-    ((), "System UI"),
-])
-def test_typography_uses_the_first_family_qt_resolves(app, monkeypatch, recognized, expected):
-    system = QFont("System UI", 9)
-    monkeypatch.setattr(QFontDatabase, "systemFont", lambda _role: system)
-    monkeypatch.setattr(QFontDatabase, "families", lambda: ["Segoe UI Variable", "Segoe UI"])
+def test_typography_resolves_the_bundled_families_and_weights(chrome_window):
+    window, _, _ = chrome_window
+    for widget, family, weight, size in (
+        (window, "Source Sans 3", QFont.Weight.Normal, 14),
+        (window.statusBar(), "Source Sans 3", QFont.Weight.Normal, 13),
+        (window.chrome_menu_bar, "Courier Prime", QFont.Weight.Bold, 14),
+        (window.welcome.open_button, "Courier Prime", QFont.Weight.Bold, 14),
+        (window.welcome.findChild(QLabel, "welcomeTitle"), "Courier Prime", QFont.Weight.Bold, 26),
+    ):
+        font = QFontInfo(widget.font())
+        assert (font.family(), font.weight(), font.pixelSize()) == (family, weight, size)
 
-    class FontInfo:
-        def __init__(self, font):
-            self.font = font
 
-        def family(self):
-            return self.font.family() if self.font.family() in recognized else system.family()
+def test_welcome_button_paints_distinct_states_and_a_solid_shadow(chrome_window, app):
+    window, _, _ = chrome_window
+    button = window.welcome.open_button
 
-        def pixelSize(self):
-            return 12
+    def pixel(x, y):
+        app.processEvents()
+        image = window.grab().toImage()
+        point = button.mapTo(window, QPoint(x, y))
+        dpr = image.devicePixelRatio()
+        return image.pixelColor(int((point.x() + .5) * dpr), int((point.y() + .5) * dpr))
 
-    monkeypatch.setattr(typography, "QFontInfo", FontInfo)
-    resolved = typography.interface_font()
-    assert resolved.family() == expected
-    if recognized:
-        assert resolved.pixelSize() == 13 and resolved.weight() == QFont.Weight.Normal
-        assert typography.status_font(resolved).pixelSize() == 12
-    else:
-        assert resolved == system
+    QTest.mouseMove(window, QPoint(30, 80))
+    button.clearFocus()
+    assert pixel(8, 8) == QColor(COLORS.accent)
+    assert pixel(button.width() // 2, button.height() + 1) == QColor(COLORS.border)
+    button.setFocus(Qt.FocusReason.TabFocusReason)
+    assert pixel(button.width() // 2, 0) == QColor(COLORS.focus)
+    QTest.mouseMove(button, button.rect().center())
+    assert pixel(8, 8) == QColor(COLORS.active)
+    button.setDown(True)
+    assert pixel(8, 8) == QColor(COLORS.pressed)
+    button.setDown(False)
+    QTest.mouseMove(window, QPoint(30, 80))
+    button.setEnabled(False)
+    assert pixel(8, 8) == QColor(COLORS.chrome)
+
+
+def test_dark_caption_preserves_contrast_in_hover_focus_pressed_and_disabled(chrome_window, app):
+    window, _, _ = chrome_window
+    button = window.window_chrome.close_button
+
+    def background(x, y):
+        app.processEvents()
+        frame = window.grab()
+        point = button.mapTo(window, QPoint(x, y))
+        dpr = frame.devicePixelRatio()
+        return frame.toImage().pixelColor(int((point.x() + .5) * dpr), int((point.y() + .5) * dpr))
+
+    QTest.mouseMove(window.windowHandle(), QPoint(25, 100))
+    QTest.mouseMove(window.windowHandle(), button.mapTo(window, button.rect().center()))
+    assert background(8, 8) == QColor(COLORS.warning_text)
+    button.setFocus(Qt.FocusReason.TabFocusReason)
+    assert background(button.width() // 2, 2) == QColor(COLORS.accent)
+    button.setDown(True)
+    assert background(8, 8) == QColor(COLORS.primary)
+    button.setDown(False)
+    button.setEnabled(False)
+    disabled = button.icon().pixmap(QSize(20, 20), 3.0, QIcon.Mode.Disabled).toImage()
+    assert any(disabled.pixelColor(x, y) == QColor(COLORS.divider)
+               for y in range(disabled.height()) for x in range(disabled.width()))
+
+
+def test_contextual_chrome_restores_welcome_surfaces_and_branding(chrome_window, app):
+    window, path, _ = chrome_window
+    menu = window.chrome_menu_bar
+    caption = window.window_chrome
+
+    def contains_color(image, color):
+        return any(image.pixelColor(x, y) == QColor(color) for y in range(image.height())
+                   for x in range(image.width()))
+
+    def check_chrome(welcome):
+        app.processEvents()
+        QTest.mouseMove(window, QPoint(25, 100))
+        expected = COLORS.app if welcome else COLORS.primary
+        image = menu.grab(menu.actionGeometry(window.file_menu.menuAction())).toImage()
+        assert contains_color(image, expected)
+        frame = window.grab().toImage()
+        dpr = frame.devicePixelRatio()
+        edge_fill = COLORS.canvas
+        assert frame.pixelColor(frame.width() // 2, int(3 * dpr)) == QColor(
+            COLORS.canvas if welcome else COLORS.accent)
+        assert frame.pixelColor(int(3 * dpr), frame.height() // 2) == QColor(edge_fill)
+        assert frame.pixelColor(frame.width() - 1 - int(3 * dpr), frame.height() // 2) == QColor(edge_fill)
+        assert frame.pixelColor(frame.width() // 2, frame.height() - 1 - int(3 * dpr)) == QColor(edge_fill)
+        assert frame.pixelColor(frame.width() // 2, 0) == QColor(COLORS.border)
+        assert frame.pixelColor(0, frame.height() // 2) == QColor(COLORS.border)
+        assert frame.pixelColor(frame.width() // 2, frame.height() - 1) == QColor(COLORS.border)
+        status = window.statusBar().grab().toImage()
+        assert status.pixelColor(status.width() // 2, status.height() // 2) == QColor(COLORS.canvas)
+        for button in (caption.minimize_button, caption.maximize_button, caption.close_button):
+            assert contains_color(button.icon().pixmap(QSize(20, 20), 3.0).toImage(), expected)
+        brand = window.chrome_brand_name.pixmap().toImage()
+        assert contains_color(brand, COLORS.app if welcome else "#101010")
+        assert not contains_color(brand, "#101010" if welcome else COLORS.app)
+
+    check_chrome(True)
+    for hint in window.welcome.findChildren(QLabel, "welcomeHint"):
+        assert contains_color(hint.grab().toImage(), COLORS.app)
+    logo = window.welcome.findChild(QLabel, "welcomeLogo")
+    logo_image = logo.pixmap().toImage()
+    wordmark_area = logo_image.copy(logo_image.width() // 2, 0,
+                                    logo_image.width() // 2, logo_image.height())
+    assert contains_color(wordmark_area, COLORS.app)
+    assert not contains_color(wordmark_area, "#101010")
+    session, view = _open(window, path)
+    check_chrome(False)
+    assert view.frameWidth() == 0
+    assert view.viewport().grab().toImage().pixelColor(0, 0) == QColor(COLORS.canvas)
+    palette = window.annotation_palette
+    assert palette.grab().toImage().pixelColor(4, palette.height() // 2) == QColor(COLORS.app)
+    assert all(scrollbar.property("documentScrollBar") for scrollbar in
+               (view.verticalScrollBar(), view.horizontalScrollBar()))
+    assert contains_color(window.page_count_label.grab().toImage(), COLORS.app)
+    caption.toggle_maximized()
+    wait_until(window.isMaximized)
+    assert window.contentsMargins().isNull()
+    assert not caption.resize_edges(QPoint(0, 0))
+    caption.toggle_maximized()
+    wait_until(lambda: not window.isMaximized())
+    check_chrome(False)
+    assert window.manager.request_close(session.document_id)
+    wait_until(window.welcome.isVisible)
+    check_chrome(True)
+
+
+@pytest.mark.parametrize("orientation", [Qt.Orientation.Vertical, Qt.Orientation.Horizontal])
+def test_document_scrollbar_end_buttons_keep_geometry_and_clicks(app, orientation):
+    bar = QScrollBar(orientation)
+    horizontal = orientation == Qt.Orientation.Horizontal
+    bar.resize(150, SCROLLBAR) if horizontal else bar.resize(SCROLLBAR, 150)
+    bar.setRange(0, 100)
+    bar.setPageStep(20)
+    bar.setSingleStep(5)
+    bar.setValue(50)
+    bar.setStyleSheet(application_stylesheet())
+    control = QStyle.ComplexControl.CC_ScrollBar
+    parts = QStyle.SubControl
+    elements = (parts.SC_ScrollBarSubLine, parts.SC_ScrollBarAddLine, parts.SC_ScrollBarSlider,
+                parts.SC_ScrollBarSubPage, parts.SC_ScrollBarAddPage, parts.SC_ScrollBarGroove)
+
+    def geometry():
+        option = QStyleOptionSlider()
+        bar.initStyleOption(option)
+        return [bar.style().subControlRect(control, option, element, bar) for element in elements]
+
+    def hover(point, previous):
+        bar.setAttribute(Qt.WidgetAttribute.WA_UnderMouse)
+        QApplication.sendEvent(bar, QHoverEvent(QEvent.Type.HoverMove, QPointF(point),
+                                                QPointF(bar.mapToGlobal(point)), QPointF(previous)))
+
+    bar.ensurePolished()
+    before = geometry()
+    bar.setProperty("documentScrollBar", True)
+    bar.style().unpolish(bar)
+    bar.style().polish(bar)
+    bar.show()
+    try:
+        app.processEvents()
+        assert geometry() == before
+        track_point = QPoint(25, 3) if horizontal else QPoint(3, 25)
+        hover(track_point, QPoint(-1, -1))
+        app.processEvents()
+        image = bar.grab().toImage()
+        for index, (button, value) in enumerate(zip(before[:2], (45, 50))):
+            x, y = button.left(), button.top()
+            assert image.pixelColor(x, y) == QColor(COLORS.border)
+            assert image.pixelColor(button.right() - 1, y + 3) == QColor(COLORS.border)
+            assert image.pixelColor(x + 3, button.bottom() - 1) == QColor(COLORS.border)
+            # The arrow remains visible and the corners of the face are plain ivory.
+            for dx, dy in ((2, 2), (8, 2), (2, 8), (8, 8)):
+                assert image.pixelColor(x + dx, y + dy) == QColor(COLORS.app)
+            assert any(image.pixelColor(x + dx, y + dy) == QColor(COLORS.border)
+                       for dx in range(3, 8) for dy in range(3, 8))
+            option = QStyleOptionSlider()
+            bar.initStyleOption(option)
+            assert bar.style().hitTestComplexControl(control, option, button.center(), bar) == elements[index]
+            hover(button.center(), before[2].center())
+            app.processEvents()
+            assert bar.grab().toImage().pixelColor(x + 2, y + 2) == QColor(COLORS.active)
+            QTest.mousePress(bar, Qt.MouseButton.LeftButton, pos=button.center())
+            assert bar.grab().toImage().pixelColor(x + 2, y + 2) == QColor(COLORS.pressed)
+            QTest.mouseRelease(bar, Qt.MouseButton.LeftButton, pos=button.center())
+            assert bar.value() == value
+        assert image.pixelColor(track_point) == QColor(COLORS.canvas)
+        slider_rect = before[2]
+        assert image.pixelColor(slider_rect.center()) == QColor(COLORS.app)
+        handle_edge = (QPoint(slider_rect.center().x(), slider_rect.top() + 1) if horizontal
+                       else QPoint(slider_rect.left() + 1, slider_rect.center().y()))
+        assert image.pixelColor(handle_edge) == QColor(COLORS.border)
+        before_drag = bar.value()
+        slider = geometry()[2].center()
+        hover(slider, before[1].center())
+        assert bar.grab().toImage().pixelColor(slider) == QColor(COLORS.active)
+        QTest.mousePress(bar, Qt.MouseButton.LeftButton, pos=slider)
+        assert bar.grab().toImage().pixelColor(slider) == QColor(COLORS.accent)
+        destination = slider + (QPoint(15, 0) if horizontal else QPoint(0, 15))
+        QTest.mouseMove(bar, destination)
+        QTest.mouseRelease(bar, Qt.MouseButton.LeftButton, pos=destination)
+        assert bar.value() > before_drag
+    finally:
+        bar.close()
 
 
 def test_repeated_menu_clicks_never_start_a_window_move(chrome_window, monkeypatch):

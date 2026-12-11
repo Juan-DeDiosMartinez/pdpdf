@@ -33,8 +33,12 @@ where = ["src"]
 [tool.setuptools.package-data]
 pdf_annotator = ["assets/fonts/*.ttf", "assets/fonts/*.md", "assets/fonts/*.txt",
                  "assets/branding/pdpdf.png", "assets/branding/pdpdf-wordmark.png",
-                 "assets/branding/pdpdf.ico", "assets/branding/pdpdf.svg",
+                 "assets/branding/pdpdf.ico", "assets/branding/pdpdf-logo.png",
+                 "assets/branding/pdpdf-icon.svg", "assets/branding/pdpdf-logo.svg",
                  "assets/branding/pdpdf-wordmark.svg",
+                 "assets/branding/pdpdf-wordmark-dark.svg", "assets/branding/pdpdf-wordmark-dark.png",
+                 "assets/branding/pdpdf-logo-dark.svg", "assets/branding/pdpdf-logo-dark.png",
+                 "assets/scrollbar/*.png",
                  "translations/*.qm", "translations/*.ts",
                  "services/review_contract/*.txt"]
 

@@ -16,7 +16,7 @@ from ..viewer.raster_image import adopt_rgb
 from ..worker.protocol import Operation, THUMBNAIL_BYTES
 from .document_session import DocumentSession, Lifecycle
 from .localization import number
-from .ui_chrome import COLORS
+from .theme import BORDER, COLORS, RADIUS
 
 CARD = QSize(190, 239)
 IMAGE_BOX = QSize(152, 139)
@@ -153,17 +153,18 @@ class PageCard(QStyledItemDelegate):
         selected = bool(option.state & QStyle.StateFlag.State_Selected) and not grid.pages.split
         group = bisect_left(grid.pages.breaks, page)
         trailing_break = group < len(grid.pages.breaks) and grid.pages.breaks[group] == page
-        accent = QColor(COLORS.accent)
-        border = accent if selected or (grid.pages.split and trailing_break) else QColor(COLORS.border)
+        emphasis = selected or (grid.pages.split and trailing_break)
+        focus = QColor(COLORS.focus)
+        border = focus if emphasis else QColor(COLORS.divider)
         fill = QColor(COLORS.active if selected else COLORS.surface if grid.pages.split and group % 2
                       else COLORS.chrome)
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(border)
+        painter.setPen(QPen(border, BORDER if emphasis else 1))
         painter.setBrush(fill)
-        painter.drawRoundedRect(card, 6, 6)
+        painter.drawRoundedRect(card, RADIUS, RADIUS)
         if grid.pages.split and grid.pages.breaks:
-            painter.setPen(accent if trailing_break else QColor(COLORS.secondary))
+            painter.setPen(focus if trailing_break else QColor(COLORS.secondary))
             painter.drawText(card.adjusted(9, 2, -9, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft,
                              QCoreApplication.translate("PagePreviews", "PDF {group}").format(group=number(group + 1)))
         top = card.top() + 21
@@ -197,8 +198,8 @@ class PageCard(QStyledItemDelegate):
             painter.drawText(QRect(card.left(), top + 159, card.width(), 16), align, label_text)
         if grid.pages.split and page < grid.pages.count - 1:
             x, y = card.left() + 8, card.bottom() - 18
-            painter.setPen(accent if trailing_break else QColor(COLORS.secondary))
-            painter.setBrush(accent if trailing_break else Qt.BrushStyle.NoBrush)
+            painter.setPen(focus if trailing_break else QColor(COLORS.secondary))
+            painter.setBrush(focus if trailing_break else Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(QRect(x, y, 12, 12), 2, 2)
             if trailing_break:
                 painter.setPen(QPen(QColor(COLORS.app), 1.5))
@@ -210,9 +211,10 @@ class PageCard(QStyledItemDelegate):
                              | int(Qt.TextFlag.TextWordWrap),
                              QCoreApplication.translate("PagePreviews", "Split after this page"))
         if option.state & QStyle.StateFlag.State_HasFocus:
-            painter.setPen(accent)
+            painter.setPen(focus)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(card.adjusted(2, 2, -2, -2), 5, 5)
+            painter.drawRoundedRect(card.adjusted(BORDER, BORDER, -BORDER, -BORDER),
+                                    RADIUS - 1, RADIUS - 1)
         painter.restore()
 
 

@@ -2,12 +2,12 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QSize, QSignalBlocker, Qt, QTimer
-from PySide6.QtGui import (QAction, QActionGroup, QCloseEvent, QColor, QDragEnterEvent, QDropEvent,
-                           QIcon, QKeySequence)
+from PySide6.QtCore import QEvent, QPoint, QRectF, QSize, QSignalBlocker, Qt, QTimer
+from PySide6.QtGui import (QAction, QActionGroup, QCloseEvent, QDragEnterEvent, QDropEvent,
+                           QColor, QIcon, QKeySequence, QPainter, QPaintEvent, QPen)
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMenu, QMenuBar, QMessageBox, QPushButton, QSpinBox,
-                               QGraphicsDropShadowEffect, QTabWidget, QToolBar, QToolButton,
+                               QScrollBar, QStyle, QStyleOptionTabWidgetFrame, QTabWidget, QToolBar, QToolButton,
                                QVBoxLayout, QWidget, QWidgetAction)
 
 from ..worker.protocol import ErrorInfo
@@ -24,16 +24,28 @@ from .review_controller import ReviewController
 from .review_dialog import ReviewDialog
 from .annotation_sidebar import AnnotationSidebar
 from .canonical_fonts import ensure_canonical_editor_fonts
-from .branding import APPLICATION_NAME, ICON_PATH, WORDMARK_PATH
+from .branding import APPLICATION_NAME, ICON_PATH, WORDMARK_DARK_PATH, WORDMARK_PATH
 from .error_presentation import error_text
 from .localization import AUTO, LANGUAGES, SOURCE_LANGUAGE, UiLanguage, number, presentation_locale, resolve_ui_language
 from .preferences import AppPreferences
-from .typography import interface_font, status_font
-from .ui_chrome import (COLORS, CenteredMenuButton, DocumentTabBar, application_stylesheet, color_name,
+from .theme import (BORDER, COLORS, GAP, RADIUS, STATUS_BUTTON_VERTICAL_BORDER, SurfaceShadow,
+                    application_stylesheet, apply_palette)
+from .typography import STATUS_SIZE, display_font, interface_font, status_font
+from .ui_chrome import (CenteredMenuButton, DocumentTabBar, color_name,
                         border_swatch_icon, configure_swatch_menu,
                         fill_swatch_icon, highlight_icon, icon, stroke_swatch_icon, text_color_icon)
 from .window_chrome import WindowChrome
 from .welcome_panel import WelcomePanel
+
+
+class _ReviewStatusButton(QToolButton):
+    def sizeHint(self) -> QSize:
+        hint = super().sizeHint()
+        hint.setHeight(self.fontMetrics().height() + 2 * STATUS_BUTTON_VERTICAL_BORDER)
+        return hint
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
 
 
 class _FloatingPalette(QFrame):
@@ -74,18 +86,16 @@ class _FloatingPalette(QFrame):
 class MainWindow(QMainWindow):
     def __init__(self, *, preferences: AppPreferences | None = None,
                  ui_language: UiLanguage | None = None) -> None:
-        # Qt has platform defaults for menus, tabs and toolbars. Set the
-        # application font before creating widgets so they share one family.
+        # Alternate launchers also reuse the controlled private-font registration.
+        ensure_canonical_editor_fonts()
         QApplication.setFont(interface_font())
         super().__init__()
-        # Tests and alternate launchers construct MainWindow directly. Keep the
-        # same controlled private-font gate as the normal executable path.
-        ensure_canonical_editor_fonts()
         self.preferences = preferences if preferences is not None else AppPreferences()
         self.ui_language = ui_language if ui_language is not None else resolve_ui_language(SOURCE_LANGUAGE)
         self.setWindowTitle(APPLICATION_NAME)
         self.setAcceptDrops(True)
-        self.setStyleSheet(application_stylesheet())
+        apply_palette(self)
+        self.setStyleSheet(application_stylesheet(welcome=True))
         self.resize(760, 460)
         self.manager = DocumentManager(self)
         self.reviews = ReviewController(self.manager, self)
@@ -101,6 +111,7 @@ class MainWindow(QMainWindow):
         # the same compact chrome row instead of manufacturing a second tab UI.
         self.chrome_menu_bar = QMenuBar(self.tabs)
         self.chrome_menu_bar.setObjectName("documentChromeMenu")
+        self.chrome_menu_bar.setFont(display_font())
         self.chrome_brand = QWidget(self.chrome_menu_bar)
         self.chrome_brand.setObjectName("chromeBrand")
         brand_layout = QHBoxLayout(self.chrome_brand)
@@ -118,7 +129,6 @@ class MainWindow(QMainWindow):
         self.chrome_brand_name.setObjectName("chromeBrandName")
         self.chrome_brand_name.setAccessibleName(APPLICATION_NAME)
         self.chrome_brand_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.chrome_brand_name.setPixmap(QIcon(str(WORDMARK_PATH)).pixmap(QSize(61, 24), 3.0))
         self.chrome_brand_name.setFixedSize(61, 24)
         self.chrome_brand_name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         brand_layout.addWidget(brand_icon)
@@ -168,7 +178,7 @@ class MainWindow(QMainWindow):
         self.addAction(self.find_action)
         self.view_menu = self.chrome_menu_bar.addMenu(self.tr("View"))
         for menu in (self.file_menu, self.edit_menu, self.view_menu):
-            menu.setObjectName("documentChromePopup")
+            menu.setFont(self.font())
         # With no document tabs Qt gives QTabBar a zero height and propagates
         # that height to corner widgets. Calculate the menu hint only after
         # its entries exist, then reserve one compact row for File -> Apri.
@@ -192,18 +202,23 @@ class MainWindow(QMainWindow):
         self.manager.shutdown_finished.connect(self.close)
         self.manager.session_tick.connect(self._render_tick)
         self.page_count_label = QLabel(self)
-        self.review_indicator = QToolButton(self)
+        self.page_count_label.setObjectName("pageCount")
+        self.page_count_label.setFont(display_font(STATUS_SIZE))
+        status_bar = self.statusBar()
+        self.review_indicator = _ReviewStatusButton(status_bar)
+        self.review_indicator.setObjectName("reviewStatus")
         self.review_indicator.setText(self.tr("AI Review"))
         self.review_indicator.setToolTip(self.tr("Open the AI review monitor"))
         self.review_indicator.clicked.connect(lambda: self._open_review(self.reviews.monitor_document()))
-        self.statusBar().setFont(status_font(self.font()))
-        self.statusBar().addPermanentWidget(self.review_indicator)
+        status_bar.setFont(status_font(self.font()))
         self.review_indicator.hide()
         self.reviews.changed.connect(self._update_review_indicator)
         self.reviews.shutdown_finished.connect(self.close)
-        self.statusBar().addPermanentWidget(self.page_count_label)
+        status_bar.addPermanentWidget(self.page_count_label)
         self.annotation_sidebar = AnnotationSidebar(self)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.annotation_sidebar)
+        for scrollbar in self.annotation_sidebar.findChildren(QScrollBar):
+            scrollbar.setProperty("documentScrollBar", True)
         # M4's narrow-window layout contract predates M12.  Start the optional
         # dock collapsed so adding the inventory does not reduce the document
         # canvas or manufacture a horizontal scrollbar at a fitting zoom.
@@ -390,7 +405,40 @@ class MainWindow(QMainWindow):
         self._update_zoom_controls()
         self.window_chrome = WindowChrome(self, self.tabs, self.chrome_menu_bar)
         self.welcome = WelcomePanel(self.tabs, self.chrome_menu_bar.height(), self.open_action)
-        self.welcome.show()
+        self._show_welcome(True)
+
+    def _show_welcome(self, visible: bool) -> None:
+        stylesheet = application_stylesheet(welcome=visible)
+        if self.styleSheet() != stylesheet:
+            self.setStyleSheet(stylesheet)
+        wordmark = WORDMARK_DARK_PATH if visible else WORDMARK_PATH
+        self.chrome_brand_name.setPixmap(QIcon(str(wordmark)).pixmap(self.chrome_brand_name.size(), 3.0))
+        self.window_chrome.set_welcome(visible)
+        self.welcome.setVisible(visible)
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            if self.tabs.count():
+                option = QStyleOptionTabWidgetFrame()
+                self.tabs.initStyleOption(option)
+                pane = self.tabs.style().subElementRect(QStyle.SubElement.SE_TabWidgetTabPane,
+                                                       option, self.tabs)
+                caption_bottom = self.tabs.mapTo(self, pane.topLeft()).y()
+                # Match the pane's antialiased edge at fractional device scales.
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(COLORS.accent))
+                painter.drawRect(QRectF(0, 0, self.width(), caption_bottom))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+            if self.contentsMargins().isNull():
+                return
+            # The stroke stays inside the existing resize margins.
+            painter.setPen(QPen(QColor(COLORS.border), BORDER))
+            inset = BORDER / 2
+            painter.drawRoundedRect(QRectF(self.rect()).adjusted(inset, inset, -inset, -inset),
+                                    RADIUS, RADIUS)
 
     def _build_language_menu(self) -> None:
         self.language_menu = self.view_menu.addMenu(self.tr("Language"))
@@ -465,10 +513,10 @@ class MainWindow(QMainWindow):
         command path.
         """
         self.annotation_palette = _FloatingPalette(self.tabs, self._remember_palette_position)
-        self._apply_surface_shadow(self.annotation_palette)
+        self.annotation_palette.setGraphicsEffect(SurfaceShadow(self.annotation_palette))
         palette_layout = QVBoxLayout(self.annotation_palette)
         palette_layout.setContentsMargins(7, 8, 7, 8)
-        palette_layout.setSpacing(4)
+        palette_layout.setSpacing(GAP)
         drag_handle = QFrame(self.annotation_palette)
         drag_handle.setObjectName("paletteDragHandle")
         drag_handle.setFixedSize(20, 3)
@@ -491,10 +539,10 @@ class MainWindow(QMainWindow):
         self.creation_properties = QFrame(self.tabs)
         self.creation_properties.setObjectName("contextualCreationProperties")
         self.creation_properties.setFrameShape(QFrame.Shape.StyledPanel)
-        self._apply_surface_shadow(self.creation_properties)
+        self.creation_properties.setGraphicsEffect(SurfaceShadow(self.creation_properties))
         property_layout = QHBoxLayout(self.creation_properties)
         property_layout.setContentsMargins(6, 4, 6, 4)
-        property_layout.setSpacing(4)
+        property_layout.setSpacing(GAP)
         self.context_property_label = QLabel(self.creation_properties)
         self.context_property_label.hide()
         self.context_pen_color_button = self._menu_button(self.tr("Color"), self.pen_color_button.menu(),
@@ -526,8 +574,7 @@ class MainWindow(QMainWindow):
         self.context_size_down_button.setIconSize(QSize(16, 16))
         self.context_size_down_button.setToolTip(self.tr("Decrease font size"))
         self.context_size_down_button.setAccessibleName(self.tr("Decrease font size"))
-        self.context_size_down_button.setFixedWidth(25)
-        self.context_size_down_button.setFixedHeight(23)
+        self.context_size_down_button.setFixedSize(25, 25)
         self.context_size_down_button.clicked.connect(lambda: self.context_text_size_spin.stepBy(-1))
         self.context_size_up_button = QToolButton(self.creation_properties)
         self.context_size_up_button.setObjectName("contextStepButton")
@@ -536,8 +583,7 @@ class MainWindow(QMainWindow):
         self.context_size_up_button.setIconSize(QSize(16, 16))
         self.context_size_up_button.setToolTip(self.tr("Increase font size"))
         self.context_size_up_button.setAccessibleName(self.tr("Increase font size"))
-        self.context_size_up_button.setFixedWidth(25)
-        self.context_size_up_button.setFixedHeight(23)
+        self.context_size_up_button.setFixedSize(25, 25)
         self.context_size_up_button.clicked.connect(lambda: self.context_text_size_spin.stepBy(1))
         self.context_bold_button = self._action_button(self.tr("Bold"), self.text_bold_action,
                                                         self.creation_properties)
@@ -574,7 +620,7 @@ class MainWindow(QMainWindow):
         self.pdf_text_bar = QFrame(self.tabs)
         self.pdf_text_bar.setObjectName("pdfTextSelectionBar")
         self.pdf_text_bar.setFrameShape(QFrame.Shape.StyledPanel)
-        self._apply_surface_shadow(self.pdf_text_bar)
+        self.pdf_text_bar.setGraphicsEffect(SurfaceShadow(self.pdf_text_bar))
         pdf_layout = QHBoxLayout(self.pdf_text_bar)
         pdf_layout.setContentsMargins(6, 4, 6, 4)
         pdf_layout.setSpacing(4)
@@ -642,14 +688,6 @@ class MainWindow(QMainWindow):
         return button
 
     @staticmethod
-    def _apply_surface_shadow(widget: QWidget) -> None:
-        shadow = QGraphicsDropShadowEffect(widget)
-        shadow.setBlurRadius(14)
-        shadow.setOffset(0, 3)
-        shadow.setColor(QColor(0, 0, 0, 78))
-        widget.setGraphicsEffect(shadow)
-
-    @staticmethod
     def _compact_action_button(action: QAction, parent: QWidget, icon_name: str,
                                tooltip: str, object_name: str, size: int,
                                *, button_type: type[QToolButton] = QToolButton) -> QToolButton:
@@ -657,7 +695,7 @@ class MainWindow(QMainWindow):
         button.setObjectName(object_name)
         icon_size = 24 if object_name == "paletteToolButton" else 20
         def refresh_icon(_checked: bool = False) -> None:
-            action.setIcon(icon(icon_name, color=COLORS.accent if action.isChecked() else COLORS.primary,
+            action.setIcon(icon(icon_name, color=COLORS.focus if action.isChecked() else COLORS.primary,
                                 size=icon_size))
 
         refresh_icon()
@@ -875,7 +913,7 @@ class MainWindow(QMainWindow):
         self.pen_action.setEnabled(enabled)
         with QSignalBlocker(self.pen_action):
             self.pen_action.setChecked(enabled and view.pen_enabled)
-        self.pen_action.setIcon(icon("pen", color=COLORS.accent if self.pen_action.isChecked() else COLORS.primary,
+        self.pen_action.setIcon(icon("pen", color=COLORS.focus if self.pen_action.isChecked() else COLORS.primary,
                                      size=24))
         color_name = view.session.ui.pen_color if enabled else "black"
         self.pen_color_actions[color_name].setChecked(True)
@@ -883,12 +921,12 @@ class MainWindow(QMainWindow):
         with QSignalBlocker(self.text_box_action):
             self.text_box_action.setChecked(enabled and view.text_box_enabled)
         self.text_box_action.setIcon(
-            icon("textbox", color=COLORS.accent if self.text_box_action.isChecked() else COLORS.primary, size=24))
+            icon("textbox", color=COLORS.focus if self.text_box_action.isChecked() else COLORS.primary, size=24))
         self.callout_action.setEnabled(enabled)
         with QSignalBlocker(self.callout_action):
             self.callout_action.setChecked(enabled and view.callout_enabled)
         self.callout_action.setIcon(
-            icon("callout", color=COLORS.accent if self.callout_action.isChecked() else COLORS.primary, size=24))
+            icon("callout", color=COLORS.focus if self.callout_action.isChecked() else COLORS.primary, size=24))
         self.delete_text_action.setEnabled(enabled)
         with QSignalBlocker(self.delete_text_action):
             self.delete_text_action.setChecked(enabled and view.delete_text_enabled)
@@ -1185,8 +1223,13 @@ class MainWindow(QMainWindow):
 
     def _update_review_indicator(self) -> None:
         document_id = self.reviews.monitor_document()
-        self.review_indicator.setVisible(document_id is not None)
         self.review_indicator.setText(self.tr("AI review in progress…") if self.reviews.busy(document_id) else self.tr("AI Review"))
+        # QStatusBar includes hidden permanent widgets when measuring its row.
+        if document_id is not None and self.review_indicator.isHidden():
+            self.statusBar().insertPermanentWidget(0, self.review_indicator)
+            self.review_indicator.show()
+        elif document_id is None and not self.review_indicator.isHidden():
+            self.statusBar().removeWidget(self.review_indicator)
 
     def _open_derivation(self) -> None:
         if self.derivation_dialog is not None:
@@ -1323,6 +1366,9 @@ class MainWindow(QMainWindow):
                                  "Le dimensioni del documento superano i limiti del viewer."))
                 self.manager.request_close(document_id)
                 return
+            widget.setObjectName("documentViewport")
+            for scrollbar in (widget.verticalScrollBar(), widget.horizontalScrollBar()):
+                scrollbar.setProperty("documentScrollBar", True)
             self._widgets[document_id] = widget
             widget.zoom_changed.connect(self._update_zoom_controls)
             widget.layout_changed.connect(self._update_zoom_controls)
@@ -1346,7 +1392,8 @@ class MainWindow(QMainWindow):
             widget.status_text.connect(self.statusBar().showMessage)
             with QSignalBlocker(self.tabs):
                 self.tabs.addTab(widget, "")
-            self.welcome.hide()
+            if self.tabs.count() == 1:
+                self._show_welcome(False)
             self.manager.start_annotation_inventory(document_id)
         name = Path(session.canonical_path).name
         widget.setEnabled(not session.saving)
@@ -1446,7 +1493,7 @@ class MainWindow(QMainWindow):
             with QSignalBlocker(self.tabs):
                 self.tabs.removeTab(self.tabs.indexOf(widget))
             if not self.tabs.count():
-                self.welcome.show()
+                self._show_welcome(True)
             widget.deleteLater()
 
     def _activate_tab(self, document_id: str | None) -> None:

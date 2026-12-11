@@ -204,9 +204,9 @@ def test_collapsed_sidebar_layout_only_draws_five_positioned_lines(app):
             assert not more and short.lineCount() == 2 and short_height < height
 
 
-def test_sidebar_viewport_composites_only_against_its_dock_backdrop(app):
+def test_sidebar_viewport_paints_its_opaque_theme_background(app):
     from pdf_annotator.app.annotation_sidebar import AnnotationSidebar
-    from pdf_annotator.app.ui_chrome import application_stylesheet
+    from pdf_annotator.app.theme import COLORS, application_stylesheet
 
     window = QMainWindow()
     window.setObjectName("dockProbe")
@@ -228,16 +228,14 @@ def test_sidebar_viewport_composites_only_against_its_dock_backdrop(app):
             return image.pixelColor(round(point.x() * dpr), round(point.y() * dpr)).getRgb()[:3]
 
         assert pixel(document) == (222, 173, 66)
-        expected = tuple(round((238 * front + 17 * back) / 255)
-                         for front, back in zip((37, 39, 42), (40, 80, 160)))
-        assert pixel(dock.list.viewport()) == pytest.approx(expected, abs=1)
+        assert pixel(dock.list.viewport()) == QColor(COLORS.chrome).getRgb()[:3]
     finally:
         window.close()
 
 
 def test_sidebar_author_adds_a_separate_line_and_joins_use_one_physical_pixel(app):
     from pdf_annotator.app.annotation_sidebar import AnnotationSidebar, _author_font, _wrapped
-    from pdf_annotator.app.ui_chrome import COLORS, application_stylesheet
+    from pdf_annotator.app.theme import COLORS, application_stylesheet
 
     dock = AnnotationSidebar()
     dock.setStyleSheet(application_stylesheet())
@@ -277,9 +275,7 @@ def test_sidebar_author_adds_a_separate_line_and_joins_use_one_physical_pixel(ap
             x = image.width() // 2
             edges = [ceil((rect.y() + rect.height()) * dpr) - 1
                      for rect in (dock.list.visualItemRect(row) for row in rows)]
-            base = image.pixelColor(x, edges[-1] + 3).getRgb()[:3]
-            primary = QColor(COLORS.primary).getRgb()[:3]
-            color = tuple(round((26 * front + 229 * back) / 255) for front, back in zip(primary, base))
+            color = QColor(COLORS.divider).getRgb()[:3]
 
             def separator_at(col, y):
                 return image.pixelColor(col, y).getRgb()[:3] == pytest.approx(color, abs=2)

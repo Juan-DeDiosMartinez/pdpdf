@@ -1,23 +1,29 @@
 """Resolve the UI font independently of the PDF editor's font families."""
 
-from PySide6.QtGui import QFont, QFontDatabase, QFontInfo
+from PySide6.QtGui import QFont
+
+
+DISPLAY_FAMILY = "Courier Prime"
+INTERFACE_FAMILY = "Source Sans 3"
+INTERFACE_SIZE = 14
+STATUS_SIZE = 13
+WELCOME_TITLE_SIZE = 26
 
 
 def interface_font() -> QFont:
-    system = QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont)
-    available = QFontDatabase.families()
-    for family in ("Segoe UI Variable", "Segoe UI"):
-        if family in available:
-            font = QFont(family)
-            font.setPixelSize(max(13, QFontInfo(system).pixelSize()))
-            font.setWeight(QFont.Weight.Normal)
-            if QFontInfo(font).family() == family:
-                return font
-    return system
+    font = QFont(INTERFACE_FAMILY)
+    font.setPixelSize(INTERFACE_SIZE)
+    return font
+
+
+def display_font(size: int = INTERFACE_SIZE) -> QFont:
+    font = QFont(DISPLAY_FAMILY)
+    font.setPixelSize(size)
+    font.setWeight(QFont.Weight.Bold)
+    return font
 
 
 def status_font(base: QFont) -> QFont:
     font = QFont(base)
-    if base.pixelSize() > 0:
-        font.setPixelSize(max(12, base.pixelSize() - 1))
+    font.setPixelSize(STATUS_SIZE)
     return font

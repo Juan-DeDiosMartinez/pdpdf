@@ -11,11 +11,13 @@ import sys
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 
 from pdf_annotator.app.error_presentation import error_text
 from pdf_annotator.app.localization import install_localization, number, pdf_date
 from pdf_annotator.app.main_window import MainWindow
 from pdf_annotator.app.preferences import AppPreferences
+from pdf_annotator.app.theme import COLORS
 from pdf_annotator.services import review_transport
 from pdf_annotator.services.review_contract.corrections import correction_schema
 from pdf_annotator.services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES, TEXTUAL_PROMPT_PROFILE
@@ -69,11 +71,15 @@ def test_open_search_annotate_save_and_extract_in_each_language(window, tmp_path
     assert {item.shortcut().toString() for item in (instance.open_action, instance.save_action, instance.find_action)} == {
         "Ctrl+O", "Ctrl+S", "Ctrl+F"}
 
+    instance.resize(530, 350)
     instance.find_action.trigger()
     instance.search_field.setText("Prima")
     wait_until(lambda: session.ui.search.complete and bool(session.ui.search.results))
     assert instance.search_field.placeholderText() == ("Trova nel documento" if italian else "Find in document")
     assert instance.search_count.text() == "1 / 1"
+    for action in (action for action in instance.find_bar.actions() if action.isVisible()):
+        widget = instance.find_bar.widgetForAction(action)
+        assert widget.isVisible() and widget.width() >= widget.minimumSizeHint().width()
 
     submit(instance.manager, ink(session))
     wait_until(lambda: instance.annotation_sidebar.list.count() == 1)
@@ -103,6 +109,8 @@ def test_open_search_annotate_save_and_extract_in_each_language(window, tmp_path
     wait_until(lambda: derive.phase == "done")
     assert selected.is_file() and derive.dest_status.text() == (
         "È stato creato 1 PDF." if italian else "1 PDF was created.")
+    status = derive.dest_status.grab().toImage()
+    assert status.pixelColor(status.width() - 3, status.height() // 2) == QColor(COLORS.success)
     assert not (tmp_path / suggested).exists()
     derive.secondary.click()
     wait_until(lambda: instance.derivation_dialog is None)
@@ -350,11 +358,14 @@ def test_error_presentation_preserves_codes_distinctions_and_unicode_paths(app, 
 _DPI_PROBE = r"""
 import sys
 from pathlib import Path
+from PySide6.QtCore import QPoint
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QLabel
 from pdf_annotator.app.localization import install_localization
 from pdf_annotator.app.main_window import MainWindow
 from pdf_annotator.app.preferences import AppPreferences
 from pdf_annotator.app.review_dialog import ReviewDialog
+from pdf_annotator.app.theme import COLORS, SHADOW_OFFSET
 from tests.conftest import close_window_discard
 
 language, scale, settings = sys.argv[1:]
@@ -373,7 +384,16 @@ with install_localization(app, language) as selected:
                    for action in window.chrome_menu_bar.actions())
         title = window.welcome.findChild(QLabel, "welcomeTitle")
         assert title.fontMetrics().horizontalAdvance(title.text()) <= title.width()
-        assert window.welcome.open_button.fontMetrics().horizontalAdvance(window.welcome.open_button.text()) <= window.welcome.open_button.width()
+        logo = window.welcome.findChild(QLabel, "welcomeLogo")
+        assert logo.pixmap().hasAlphaChannel()
+        assert logo.pixmap().deviceIndependentSize().width() <= logo.width()
+        assert logo.pixmap().deviceIndependentSize().height() <= logo.height()
+        button = window.welcome.open_button
+        assert button.width() >= button.sizeHint().width()
+        capture = window.grab()
+        sample = button.mapTo(window, QPoint(button.width() // 2, button.height() + SHADOW_OFFSET // 2))
+        assert capture.toImage().pixelColor(int((sample.x() + .5) * float(scale)),
+                                           int((sample.y() + .5) * float(scale))) == QColor(COLORS.border)
         for control in (window.window_chrome.close_button, window.window_chrome.minimize_button,
                         window.context_highlight_button, window.context_delete_button):
             assert control.accessibleName() and control.toolTip()
@@ -403,11 +423,147 @@ with install_localization(app, language) as selected:
 
 
 @pytest.mark.parametrize("language", ["it", "en"])
-@pytest.mark.parametrize("scale", ["1", "1.25", "1.5"])
+@pytest.mark.parametrize("scale", ["1", "1.25", "1.5", "2"])
 def test_offscreen_small_window_at_each_scale(language, scale, tmp_path):
     env = {**os.environ, "QT_SCALE_FACTOR": scale, "QT_QPA_PLATFORM": "offscreen", "LOCALAPPDATA": str(tmp_path)}
     result = subprocess.run([sys.executable, "-c", _DPI_PROBE, language, scale, str(tmp_path / "settings.ini")],
                             env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+_FRAME_DPI_PROBE = r"""
+from math import ceil
+import sys
+from pathlib import Path
+from PySide6.QtCore import QPoint
+from PySide6.QtGui import QColor, QFont, QFontInfo, QPalette
+from PySide6.QtWidgets import QApplication, QLabel, QSizeGrip, QStyle, QStyleOptionTabWidgetFrame
+from pdf_annotator.app.localization import install_localization
+from pdf_annotator.app.main_window import MainWindow
+from pdf_annotator.app.preferences import AppPreferences
+from pdf_annotator.app.theme import COLORS
+from tests.conftest import close_window_discard, wait_until
+
+language, scale, settings, path = sys.argv[1:]
+app = QApplication([])
+with install_localization(app, language) as selected:
+    window = MainWindow(ui_language=selected, preferences=AppPreferences(Path(settings)))
+    window.resize(530, 350)
+    window.show()
+
+    def assert_caption_join():
+        app.processEvents()
+        image = window.grab().toImage()
+        dpr = image.devicePixelRatio()
+        tabs = window.tabs
+        option = QStyleOptionTabWidgetFrame()
+        tabs.initStyleOption(option)
+        pane = tabs.style().subElementRect(QStyle.SubElement.SE_TabWidgetTabPane, option, tabs)
+        edge = tabs.mapTo(window, pane.topLeft()).y() * dpr
+        top = round(edge)
+        left = round(tabs.x() * dpr)
+        right = round((tabs.x() + tabs.width()) * dpr) - 1
+        columns = [left + 2, right - 2]
+        if not window.contentsMargins().isNull():
+            columns += [round(3 * dpr), image.width() - 1 - round(3 * dpr)]
+        accent = QColor(COLORS.accent)
+        joins = [next(y for y in range(top - 3, top + 3) if image.pixelColor(x, y) != accent)
+                 for x in columns]
+        assert len(set(joins)) == 1 and abs(joins[0] - top) <= 1, joins
+        for x in columns[2:]:
+            assert image.pixelColor(x, ceil(edge)) == QColor(COLORS.canvas)
+
+    try:
+        app.processEvents()
+        assert window.devicePixelRatioF() == float(scale)
+        status = window.statusBar()
+        grip = status.findChild(QSizeGrip)
+        assert status.isSizeGripEnabled() and grip.isVisible()
+        idle_height = status.height()
+        assert idle_height == max(status.fontMetrics().height(), grip.sizeHint().height()) + 5
+        assert 21 <= idle_height <= 24
+        hint, *other_hints = window.welcome.findChildren(QLabel, "welcomeHint")
+        for label in (hint, *other_hints):
+            assert label.palette().color(QPalette.ColorRole.WindowText) == QColor(COLORS.app)
+            assert label.fontMetrics().horizontalAdvance(label.text()) <= label.width()
+        assert window.welcome.verticalScrollBar().maximum() == 0
+        window.open_paths([path])
+        counter = window.page_count_label
+        wait_until(lambda: bool(counter.text()))
+        app.processEvents()
+        assert counter.text() == ("6 pagine" if language == "it" else "6 pages")
+        assert counter.fontMetrics().horizontalAdvance(counter.text()) <= counter.width()
+        font = QFontInfo(counter.font())
+        assert (font.family(), font.weight(), font.pixelSize()) == ("Courier Prime", QFont.Weight.Bold, 13)
+        assert counter.palette().color(QPalette.ColorRole.WindowText) == QColor(COLORS.app)
+        assert status.palette().color(QPalette.ColorRole.WindowText) == QColor(COLORS.app)
+        assert status.height() == idle_height
+        assert counter.height() >= counter.fontMetrics().height()
+        assert abs(counter.geometry().center().y() - status.rect().center().y()) <= 1
+        assert 0 < grip.x() - counter.geometry().right() <= 8
+        view = window.tabs.currentWidget()
+        viewport = view.viewport()
+        viewport_height = viewport.height()
+
+        monitor_document, busy = window.reviews.monitor_document, window.reviews.busy
+        window.reviews.monitor_document = lambda: window.manager.active_id
+        window.reviews.busy = lambda _document: True
+        window._update_review_indicator()
+        app.processEvents()
+        indicator = window.review_indicator
+        assert indicator.isVisible()
+        assert indicator.palette().color(QPalette.ColorRole.ButtonText) == QColor(COLORS.app)
+        image = status.grab(indicator.geometry()).toImage()
+        assert image.pixelColor(round(5 * float(scale)), image.height() // 2) == QColor(COLORS.canvas)
+        assert any(image.pixelColor(x, y).lightness() > 200
+                   for x in range(image.width()) for y in range(image.height()))
+        assert indicator.height() >= indicator.fontMetrics().height() + 2
+        assert status.height() == indicator.height() + 5
+        assert viewport_height - viewport.height() == status.height() - idle_height
+        indicator.setDown(True)
+        image = status.grab(indicator.geometry()).toImage()
+        assert image.pixelColor(round(5 * float(scale)), image.height() // 2) == QColor(COLORS.pressed)
+        assert any(image.pixelColor(x, y).lightness() < 60
+                   for x in range(image.width() // 4, 3 * image.width() // 4)
+                   for y in range(image.height() // 4, 3 * image.height() // 4))
+        indicator.setDown(False)
+        window.reviews.monitor_document, window.reviews.busy = monitor_document, busy
+        window._update_review_indicator()
+        app.processEvents()
+        assert indicator.isHidden()
+        assert status.height() == idle_height and viewport.height() == viewport_height
+        assert_caption_join()
+        window.resize(620, 420)
+        assert_caption_join()
+        window.window_chrome.toggle_maximized()
+        wait_until(window.isMaximized)
+        assert_caption_join()
+        assert window.contentsMargins().isNull()
+        window.window_chrome.toggle_maximized()
+        wait_until(lambda: not window.isMaximized())
+        assert_caption_join()
+        image = window.grab().toImage()
+        assert image.pixelColor(round(3 * float(scale)), image.height() // 2) == QColor(COLORS.canvas)
+        assert window.window_chrome.resize_edges(QPoint(3, window.height() // 2))
+        window.tabs.tabCloseRequested.emit(0)
+        wait_until(window.welcome.isVisible)
+        assert counter.text() == ""
+        assert status.height() == idle_height and grip.isVisible()
+        image = window.grab().toImage()
+        assert image.pixelColor(round(3 * float(scale)), image.height() // 2) == QColor(COLORS.canvas)
+    finally:
+        close_window_discard(window)
+"""
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("scale", ["1", "1.25", "1.5", "2"])
+def test_main_frame_and_page_count_at_each_scale(language, scale, tmp_path, pdf_fixture_copy):
+    pdf = pdf_fixture_copy(tmp_path / "Bozza.pdf")
+    env = {**os.environ, "QT_SCALE_FACTOR": scale, "QT_QPA_PLATFORM": "offscreen", "LOCALAPPDATA": str(tmp_path)}
+    result = subprocess.run(
+        [sys.executable, "-c", _FRAME_DPI_PROBE, language, scale, str(tmp_path / "settings.ini"), str(pdf)],
+        env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
 
 

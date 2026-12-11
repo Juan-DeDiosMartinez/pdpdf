@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel,
                                QPlainTextEdit, QToolButton, QVBoxLayout, QWidget)
 
 from ..app.document_session import Lifecycle
-from ..app.ui_chrome import COLORS
+from ..app.theme import COLORS
 from ..domain.annotation_inventory import AnnotationSummary, is_attached_reply
 from ..domain.geometry import PdfRect
 from .coordinate_mapper import CoordinateMapper
@@ -38,8 +38,9 @@ def note_icon_rect(mapper: CoordinateMapper, bbox: PdfRect) -> QRectF:
 def paint_note_icon(painter: QPainter, rect: QRectF, *, selected: bool) -> None:
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(QPen(QColor(COLORS.accent if selected else COLORS.border), 1.2))
-    painter.setBrush(QColor(COLORS.active if selected else COLORS.surface))
+    # Keep the existing on-page marker independent of the window theme.
+    painter.setPen(QPen(QColor("#8AB4F8" if selected else "#464A50"), 1.2))
+    painter.setBrush(QColor("#33445F" if selected else "#303236"))
     painter.drawRoundedRect(rect, 4, 4)
     x, y = rect.left(), rect.top()
     paper = QPainterPath(QPointF(x + 6, y + 4))
@@ -47,7 +48,7 @@ def paint_note_icon(painter: QPainter, rect: QRectF, *, selected: bool) -> None:
                   (x + 6, y + 18)):
         paper.lineTo(QPointF(*point))
     paper.closeSubpath()
-    painter.setPen(QPen(QColor(COLORS.primary), 1.1))
+    painter.setPen(QPen(QColor("#F1F3F4"), 1.1))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawPath(paper)
     painter.drawLine(QPointF(x + 13, y + 4), QPointF(x + 13, y + 8))

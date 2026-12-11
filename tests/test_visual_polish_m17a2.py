@@ -9,7 +9,8 @@ from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QToolButton, QVBoxLayout, QWidgetAction
 
 from pdf_annotator.app.main_window import MainWindow
-from pdf_annotator.app.ui_chrome import (COLORS, CenteredMenuButton, border_swatch_icon,
+from pdf_annotator.app.theme import COLORS
+from pdf_annotator.app.ui_chrome import (CenteredMenuButton, border_swatch_icon,
                                         fill_swatch_icon, highlight_icon, icon, stroke_swatch_icon,
                                         text_color_icon)
 from pdf_annotator.domain.styles import PEN_COLOR_PRESETS, RgbColor

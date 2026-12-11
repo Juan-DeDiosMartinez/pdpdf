@@ -6,10 +6,13 @@ from types import SimpleNamespace
 
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor, QImage, QWindow
+import pytest
 
 from pdf_annotator.app import branding
-from pdf_annotator.app.branding import ICON_PATH, WINDOW_ICON_PATH, WORDMARK_PATH, apply_branding
+from pdf_annotator.app.branding import (ICON_PATH, LOGO_DARK_PATH, LOGO_PATH, WINDOW_ICON_PATH,
+                                       WORDMARK_DARK_PATH, WORDMARK_PATH, apply_branding)
 from pdf_annotator.app.canonical_fonts import _FILES, _FONT_DIR
+from pdf_annotator.app.theme import COLORS, SCROLL_ARROW_PATH
 from pdf_annotator.services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES
 from pdf_annotator.worker.canonical_text_ap import _FONTS
 
@@ -34,6 +37,9 @@ def test_ico_has_all_decodable_transparent_frames_and_is_reproducible():
     assert blob == PREPARE["icon_bytes"](ICON_PATH)
     assert struct.unpack_from("<HHH", blob) == (0, 1, 7)
     source = QImage(str(ICON_PATH))
+    # The approved SVG's transparent viewBox has unequal padding on each axis.
+    # Compare visible artwork after the documented icon crop.
+    source = PREPARE["crop_icon_content"](source)
     dimensions = []
     for index in range(7):
         width, height, _, _, planes, bits, length, offset = struct.unpack_from(
@@ -56,8 +62,25 @@ def test_ico_has_all_decodable_transparent_frames_and_is_reproducible():
         logo_width, logo_height = right - left + 1, bottom - top + 1
         assert logo_height >= size - 2 * margin - 2
         assert abs(logo_width - logo_height * source.width() / source.height()) <= 2
+        if size == 16:
+            colors = [image.pixelColor(x, y) for x, y in visible]
+            assert QColor("#FCF8E3") in colors
+            assert any(color.lightness() < 45 for color in colors)
+            assert any(color.blue() - color.red() > 45 for color in colors)
         dimensions.append(size)
     assert tuple(dimensions) == PREPARE["SIZES"]
+
+
+@pytest.mark.parametrize(("master", "filename"), PREPARE["BRANDING_IMAGES"])
+def test_branding_png_matches_its_transparent_svg_master(master, filename):
+    source = ICON_PATH.with_name(master)
+    actual = QImage(str(ICON_PATH.with_name(filename)))
+    assert actual.hasAlphaChannel() and actual.pixelColor(0, 0).alpha() == 0
+    expected = PREPARE["rasterize_branding"](source)
+    assert actual.convertToFormat(expected.format()) == expected
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    package_files = project["tool"]["setuptools"]["package-data"]["pdf_annotator"]
+    assert all(f"assets/branding/{name}" in package_files for name in (master, filename))
 
 
 def test_global_window_icon_keeps_square_pixmaps_across_dpi(app):
@@ -83,6 +106,17 @@ def test_global_window_icon_keeps_square_pixmaps_across_dpi(app):
                 assert image.pixelColor(0, pixels // 2).alpha() == 0
                 assert image.pixelColor(pixels - 1, pixels // 2).alpha() == 0
                 assert image.pixelColor(pixels // 2, pixels // 2).alpha() == 255
+
+
+def test_dark_branding_changes_only_the_wordmark_fill():
+    wordmark = WORDMARK_PATH.with_suffix(".svg").read_bytes()
+    word_path = next(line for line in wordmark.splitlines() if line.startswith(b"<path"))
+    ivory_path = word_path.replace(b'fill="#101010"', b'fill="#FCF8E3"', 1)
+    assert ivory_path != word_path
+    for light, dark in ((WORDMARK_PATH, WORDMARK_DARK_PATH), (LOGO_PATH, LOGO_DARK_PATH)):
+        master = light.with_suffix(".svg").read_bytes()
+        assert master.count(word_path) == 1
+        assert dark.with_suffix(".svg").read_bytes() == master.replace(word_path, ivory_path)
 
 
 def test_icon_crop_keeps_faint_fringe_and_ignores_distant_noise():
@@ -113,7 +147,6 @@ def test_windows_metadata_comes_from_project_version():
 
 
 def test_prepare_rejects_missing_resources_before_writing(tmp_path):
-    import pytest
     with pytest.raises(FileNotFoundError, match="Required packaging resource missing"):
         PREPARE["prepare"](tmp_path)
     assert not list(tmp_path.rglob("*.ico"))
@@ -125,7 +158,7 @@ def test_build_configuration_contains_no_developer_checkout_path():
         assert "C:/Users/" not in text and "C:\\Users\\" not in text
 
 
-def test_windows_bundle_includes_the_registered_review_prompt_and_wordmark(monkeypatch):
+def test_windows_bundle_includes_the_registered_review_prompt_and_branding(monkeypatch):
     spec = ROOT / "packaging/windows/pdpdf.spec"
     monkeypatch.setenv("FUPDF_BUILD_MODE", "Windowed")
     config = runpy.run_path(str(spec), init_globals={
@@ -142,17 +175,26 @@ def test_windows_bundle_includes_the_registered_review_prompt_and_wordmark(monke
     resources = {
         (Path(source), Path(destination)) for source, destination in config["a"].datas
     }
-    for asset in (prompt, ICON_PATH, WINDOW_ICON_PATH, WORDMARK_PATH):
+    for asset in (prompt, ICON_PATH, WINDOW_ICON_PATH, WORDMARK_PATH, LOGO_PATH, WORDMARK_DARK_PATH, LOGO_DARK_PATH):
         assert asset.is_file()
         assert (asset, asset.parent.relative_to(ROOT / "src")) in resources
     assert (ROOT / "pyproject.toml", Path("pdf_annotator")) in resources
     assert {source.name for source, dest in resources if dest.name == "branding"} == {
-        "pdpdf.png", "pdpdf.ico", "pdpdf-wordmark.png"}
+        "pdpdf.png", "pdpdf.ico", "pdpdf-wordmark.png", "pdpdf-logo.png",
+        "pdpdf-wordmark-dark.png", "pdpdf-logo-dark.png"}
     catalogs = {source for source, dest in resources if dest == Path("pdf_annotator/translations")}
     assert {catalog.name for catalog in catalogs} == {"pdpdf_it.qm", "pdpdf_en.qm"}
     assert all(catalog.is_file() for catalog in catalogs)
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert "translations/*.qm" in project["tool"]["setuptools"]["package-data"]["pdf_annotator"]
+    package_files = project["tool"]["setuptools"]["package-data"]["pdf_annotator"]
+    assert "translations/*.qm" in package_files
+    assert "assets/scrollbar/*.png" in package_files
+    assert (SCROLL_ARROW_PATH, Path("pdf_annotator/assets/scrollbar")) in resources
+    for direction in ("up", "down", "left", "right"):
+        arrow = QImage(str(SCROLL_ARROW_PATH / f"arrow-{direction}.png"))
+        assert arrow.size() == QSize(16, 16) and arrow.hasAlphaChannel()
+        assert {arrow.pixelColor(x, y).name() for x in range(16) for y in range(16)
+                if arrow.pixelColor(x, y).alpha() == 255} == {COLORS.border.lower()}
 
 
 def test_windows_bundle_excludes_application_install_metadata(monkeypatch):

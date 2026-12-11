@@ -1,8 +1,6 @@
-"""Small, reusable M17A.2 presentation primitives for the Qt chrome."""
+"""Shared Qt controls, action glyphs and annotation swatches."""
 
 from __future__ import annotations
-
-from dataclasses import dataclass
 
 from PySide6.QtCore import QCoreApplication, QEvent, QPointF, QRect, QRectF, QSize, QT_TRANSLATE_NOOP, Qt
 from PySide6.QtGui import (QAction, QColor, QIcon, QPainter, QPainterPath, QPen,
@@ -11,6 +9,7 @@ from PySide6.QtWidgets import (QAbstractButton, QGridLayout, QMenu, QStyle, QSty
                                QStylePainter, QTabBar, QToolButton, QWidget, QWidgetAction)
 
 from ..domain.styles import RgbColor
+from .theme import COLORS, RADIUS
 
 
 _COLOR_NAMES = {
@@ -40,44 +39,6 @@ def color_name(preset: str) -> str:
     return QCoreApplication.translate("Colors", _COLOR_NAMES[preset])
 
 
-@dataclass(frozen=True, slots=True)
-class UiColors:
-    app: str = "#202124"
-    chrome: str = "#25272A"
-    surface: str = "#303236"
-    hover: str = "#3A3D42"
-    pressed: str = "#41454B"
-    primary: str = "#F1F3F4"
-    secondary: str = "#AEB3B8"
-    disabled: str = "#6F757B"
-    border: str = "#464A50"
-    accent: str = "#8AB4F8"
-    active: str = "#33445F"
-
-
-COLORS = UiColors()
-
-
-@dataclass(frozen=True, slots=True)
-class ChromeColors:
-    background: str = "#1F232A"
-    raised: str = "#2A303A"
-    border: str = "#3A414D"
-    divider: str = "#343B46"
-    primary: str = "#F3F5F7"
-    secondary: str = "#C4CAD3"
-    disabled: str = "#8D95A3"
-    accent: str = "#4C8DFF"
-    accent_hover: str = "#69A0FF"
-    accent_pressed: str = "#3C79E6"
-    caption_hover: str = "#313845"
-    close_hover: str = "#C94B4B"
-    close_pressed: str = "#A63737"
-
-
-CHROME = ChromeColors()
-
-
 class DocumentTabBar(QTabBar):
     """Paint a padded X on Qt's original close buttons, preserving their signals."""
 
@@ -97,10 +58,11 @@ class DocumentTabBar(QTabBar):
             painter = QPainter(watched)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             if watched.underMouse() or watched.hasFocus() or watched.isDown():
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(CHROME.border if watched.isDown() else CHROME.caption_hover))
-                painter.drawRoundedRect(watched.rect(), 6, 6)
-            painter.setPen(QPen(QColor(CHROME.secondary if watched.isEnabled() else CHROME.disabled),
+                painter.setPen(QColor(COLORS.focus) if watched.hasFocus() else Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(COLORS.pressed if watched.isDown() else COLORS.hover))
+                painter.drawRoundedRect(QRectF(watched.rect()).adjusted(.5, .5, -.5, -.5),
+                                        RADIUS, RADIUS)
+            painter.setPen(QPen(QColor(COLORS.primary if watched.isEnabled() else COLORS.disabled),
                                 1.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             center = QRectF(watched.rect()).center()
             painter.drawLine(center + QPointF(-3.5, -3.5), center + QPointF(3.5, 3.5))
@@ -146,129 +108,6 @@ class CenteredMenuButton(QToolButton):
             painter, chevron, mode=QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled)
 
 
-def application_stylesheet() -> str:
-    """One shared graphite theme; selectors keep feature widgets behavioral."""
-    return f"""
-    QWidget {{ color: {COLORS.primary}; }}
-    QMainWindow {{ background: {CHROME.background}; color: {CHROME.primary}; }}
-    QStatusBar {{ background: {CHROME.background}; color: {CHROME.secondary};
-                  border-top: 1px solid transparent; padding: 1px 5px; }}
-    QStatusBar::item {{ border: 0; }}
-    QStatusBar QLabel, QStatusBar QToolButton {{ color: {CHROME.secondary}; }}
-    QMenuBar#documentChromeMenu {{ background: transparent; color: {CHROME.primary};
-                                   font-weight: 500; border: 0; padding: 2px 0; spacing: 2px; }}
-    QWidget#chromeBrand {{ background: transparent; border-right: 1px solid {CHROME.divider}; }}
-    QLabel#chromeBrandName {{ background: transparent; }}
-    QMenuBar#documentChromeMenu::item {{ background: transparent; border-radius: 6px; padding: 4px 10px; }}
-    QMenuBar#documentChromeMenu::item:selected {{ background: {CHROME.caption_hover}; }}
-    QMenuBar#documentChromeMenu::item:pressed {{ background: {CHROME.raised}; }}
-    QToolBar {{ background: {COLORS.chrome}; border: 0; spacing: 4px; padding: 4px 6px; }}
-    QToolBar::separator {{ background: {COLORS.border}; width: 1px; margin: 6px; }}
-    QTabWidget#documentTabs {{ background: {CHROME.background}; }}
-    QTabWidget#documentTabs::pane {{ border: 0; border-top: 1px solid transparent;
-                                     top: 1px; background: {CHROME.background}; }}
-    QTabBar {{ background: transparent; }}
-    QTabBar::tab {{ background: transparent; color: {CHROME.secondary}; border: 1px solid transparent;
-                    border-radius: 7px; padding: 3px 7px 3px 10px; margin: 1px 2px; }}
-    QTabBar::tab:selected {{ color: {CHROME.primary}; background: {CHROME.raised};
-                            border-color: {CHROME.border}; border-bottom-color: {CHROME.accent}; }}
-    QTabBar::tab:selected:hover, QTabBar::tab:selected:focus {{ border-bottom-color: {CHROME.accent_hover}; }}
-    QTabBar::tab:hover:!selected {{ background: {CHROME.raised}; }}
-    QTabBar::close-button {{ subcontrol-position: right; width: 22px; height: 22px; }}
-    QToolButton, QPushButton {{ background: transparent; color: {COLORS.primary}; border: 0;
-                                border-radius: 8px; padding: 4px 7px; }}
-    QToolButton:hover, QPushButton:hover {{ background: {COLORS.hover}; }}
-    QToolButton:pressed, QPushButton:pressed {{ background: {COLORS.pressed}; }}
-    QToolButton:checked {{ background: {COLORS.active}; color: {COLORS.accent}; }}
-    QToolButton:disabled, QPushButton:disabled {{ color: {COLORS.disabled}; }}
-    QToolButton#windowCaptionButton, QToolButton#windowCloseButton {{ padding: 0;
-        margin: 2px 0; border: 1px solid transparent; border-radius: 6px; }}
-    QToolButton#windowCaptionButton:hover {{ background: {CHROME.caption_hover}; }}
-    QToolButton#windowCaptionButton:pressed {{ background: {CHROME.border}; }}
-    QToolButton#windowCloseButton:hover {{ background: {CHROME.close_hover}; }}
-    QToolButton#windowCloseButton:pressed {{ background: {CHROME.close_pressed}; }}
-    QToolButton#windowCaptionButton:focus, QToolButton#windowCloseButton:focus {{
-        border-color: {CHROME.accent}; }}
-    QToolButton#paletteToolButton {{ border: 1px solid transparent; border-radius: 12px; padding: 0; }}
-    QToolButton#paletteToolButton:hover {{ background: rgba(255, 255, 255, 18); }}
-    QToolButton#paletteToolButton:checked {{ border-color: #6686AD;
-        background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #43546B, stop:1 #303F54); }}
-    QToolButton#paletteToolButton:checked:hover {{ border-color: {COLORS.accent}; }}
-    QToolButton#paletteToolButton:pressed {{ background: {COLORS.pressed}; }}
-    QToolButton#contextIconButton {{ min-width: 30px; min-height: 30px;
-                                                                 max-width: 34px; max-height: 34px;
-                                                                 border: 1px solid transparent;
-                                                                 border-radius: 10px; padding: 0; }}
-    QToolButton#formatToggle {{ min-width: 36px; min-height: 36px; max-width: 36px; max-height: 36px;
-        border: 1px solid transparent; border-radius: 12px; padding: 0; font-size: 16px; }}
-    QToolButton#formatToggle:checked {{ background: {COLORS.active}; color: {COLORS.primary};
-                                       border-color: #6686AD; }}
-    QToolButton#paletteToolButton:focus, QToolButton#contextIconButton:focus,
-    QToolButton#formatToggle:focus {{ border-color: {COLORS.accent}; }}
-    QToolButton#paletteToolButton:disabled, QToolButton#contextIconButton:disabled,
-    QToolButton#formatToggle:disabled {{ background: transparent; border-color: transparent; }}
-    QToolButton#colorControl {{ min-width: 30px; min-height: 30px; max-width: 34px;
-                                 max-height: 34px; border-radius: 8px; padding: 2px; }}
-    QFrame#floatingAnnotationPalette, QFrame#contextualCreationProperties,
-    QFrame#pdfTextSelectionBar {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 rgba(64, 68, 74, 238), stop:1 rgba(40, 43, 48, 235)); border: 1px solid #555A62; }}
-    QFrame#floatingAnnotationPalette {{ border-radius: 21px; }}
-    QFrame#contextualCreationProperties, QFrame#pdfTextSelectionBar {{ border-radius: 21px; }}
-    QFrame#paletteDragHandle {{ background: {COLORS.secondary}; border: 0; border-radius: 2px;
-                                               min-width: 20px; max-width: 20px; min-height: 3px; max-height: 3px; }}
-    QMenu {{ background: {COLORS.surface}; color: {COLORS.primary}; border: 1px solid {COLORS.border};
-             border-radius: 10px; padding: 4px; }}
-    QMenu::item {{ padding: 6px 22px 6px 10px; border-radius: 6px; }}
-    QMenu::item:selected {{ background: {COLORS.hover}; }}
-    QMenu#documentChromePopup {{ background: {CHROME.raised}; color: {CHROME.primary};
-        border: 1px solid {CHROME.border}; padding: 5px; }}
-    QMenu#documentChromePopup::item {{ padding: 6px 26px 6px 14px; }}
-    QMenu#documentChromePopup::item:selected {{ background: {CHROME.caption_hover};
-        border-left: 2px solid {CHROME.accent}; padding-left: 12px; }}
-    QMenu#documentChromePopup::item:pressed {{ border-left-color: {CHROME.accent_pressed}; }}
-    QMenu#documentChromePopup::item:disabled {{ color: {CHROME.disabled}; }}
-    QMenu#documentChromePopup::separator {{ height: 1px; background: {CHROME.divider}; margin: 4px 6px; }}
-    QLineEdit, QPlainTextEdit, QSpinBox {{ background: {COLORS.surface}; color: {COLORS.primary};
-                                            border: 1px solid {COLORS.border}; border-radius: 8px; padding: 4px 7px; }}
-    QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus {{ border-color: {COLORS.accent}; }}
-    QToolButton#contextFontFamily {{ background: rgba(255, 255, 255, 6);
-        border: 1px solid {COLORS.border}; border-radius: 9px; padding: 5px 9px; }}
-    QToolButton#contextFontFamily:hover {{ background: {COLORS.hover}; }}
-    CenteredMenuButton::menu-indicator {{ image: none; width: 0; height: 0; }}
-    QSpinBox#contextFontSize {{ min-width: 36px; max-width: 36px; padding: 3px 4px; }}
-    QToolButton#contextStepButton {{ min-width: 23px; min-height: 23px; max-width: 23px; max-height: 23px;
-                                     border-radius: 10px; padding: 0; background: rgba(255, 255, 255, 10);
-                                     border: 1px solid {COLORS.border}; }}
-    QToolButton#contextStepButton:hover {{ background: {COLORS.pressed}; border-color: #555A61; }}
-    QToolButton#contextStepButton:pressed {{ background: {COLORS.chrome}; border-color: {COLORS.border}; }}
-    QWidget#viewZoomRow {{ background: transparent; }}
-    QToolButton#viewZoomButton {{ min-width: 24px; min-height: 24px; max-width: 24px; max-height: 24px;
-                                  border-radius: 12px; padding: 0; background: {COLORS.hover};
-                                  border: 1px solid {COLORS.border}; }}
-    QToolButton#viewZoomButton:hover {{ background: {COLORS.pressed}; }}
-    QToolButton#viewZoomButton:pressed {{ background: {COLORS.chrome}; }}
-    QLabel#viewZoomLabel {{ min-width: 46px; color: {COLORS.primary}; }}
-    QDockWidget {{ background: {COLORS.chrome}; color: {COLORS.primary}; }}
-    QDockWidget::title {{ background: {COLORS.chrome}; padding: 7px 9px; border-bottom: 1px solid {COLORS.border}; }}
-    QListWidget {{ background: {COLORS.chrome}; border: 0; }}
-    QDockWidget#annotation_sidebar {{ background: transparent; }}
-    QDockWidget#annotation_sidebar::title {{ background: transparent; }}
-    QListWidget#annotation_list, QTextEdit#annotation_detail {{ background: transparent; border: 0; }}
-    QLabel#annotation_author {{ color: {COLORS.secondary}; }}
-    QWidget#annotation_card QPushButton {{ text-align: left; }}
-    QListWidget::item {{ padding: 7px 8px; border-radius: 6px; }}
-    QListWidget#annotation_list::item {{ padding: 0; }}
-    QListWidget::item:hover {{ background: {COLORS.hover}; }}
-    QListWidget::item:selected {{ background: {COLORS.active}; color: {COLORS.primary}; }}
-    QMainWindow::separator {{
-        width: 7px;
-        background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-            stop:0 {COLORS.app}, stop:0.4285 {COLORS.app}, stop:0.4286 {COLORS.border},
-            stop:0.5714 {COLORS.border}, stop:0.5715 {COLORS.app}, stop:1 {COLORS.app});
-    }}
-    """
-
-
 def rgb_hex(color: RgbColor | None) -> str:
     if color is None:
         return COLORS.surface
@@ -276,12 +115,13 @@ def rgb_hex(color: RgbColor | None) -> str:
                                round(color.blue * 255))
 
 
-def icon(name: str, *, color: str | None = None, size: int = 20, swatch: str | None = None) -> QIcon:
+def icon(name: str, *, color: str | None = None, size: int = 20, swatch: str | None = None,
+         disabled_color: str = COLORS.disabled) -> QIcon:
     """Rasterize the same line drawing at common Windows display densities."""
     result = QIcon()
     for dpr in (1.0, 1.25, 1.5, 2.0, 3.0):
         for mode, foreground in ((QIcon.Mode.Normal, color or COLORS.primary),
-                                 (QIcon.Mode.Disabled, COLORS.disabled)):
+                                 (QIcon.Mode.Disabled, disabled_color)):
             mark = COLORS.disabled if swatch is not None and mode == QIcon.Mode.Disabled else swatch
             result.addPixmap(_line_icon_pixmap(name, foreground, size, dpr, mark), mode)
     return result
@@ -454,7 +294,7 @@ def _paint_struck_text(painter: QPainter, *, show_caret: bool) -> None:
 
 def _paint_color_bar(painter: QPainter, color: str) -> None:
     fill = QColor(color)
-    painter.setPen(QPen(QColor(COLORS.secondary), .8) if fill.lightness() < 70 else Qt.PenStyle.NoPen)
+    painter.setPen(QPen(QColor(COLORS.divider), .8) if fill.lightness() >= 170 else Qt.PenStyle.NoPen)
     painter.setBrush(fill)
     painter.drawRoundedRect(QRectF(4, 19.5, 16, 2.6), 1.3, 1.3)
 
@@ -466,10 +306,10 @@ def _paint_color_square(painter: QPainter, name: str, foreground: str, swatch: s
     if swatch is not None:
         if name == "fill-color":
             painter.setBrush(color)
-            if color.lightness() >= 70:
+            if color.lightness() < 170:
                 painter.setPen(Qt.PenStyle.NoPen)
         else:
-            if color.lightness() < 70:
+            if color.lightness() >= 170:
                 painter.drawRoundedRect(rect.adjusted(-1.5, -1.5, 1.5, 1.5), 4, 4)
             painter.setPen(QPen(color, 2))
     painter.drawRoundedRect(rect, 3, 3)

@@ -206,9 +206,15 @@ def prepare_portable(bundle: Path, records: list[dict[str, str]], root: Path,
         assets / "branding/pdpdf.ico",
         assets / "branding/pdpdf.png",
         assets / "branding/pdpdf-wordmark.png",
+        assets / "branding/pdpdf-logo.png",
+        assets / "branding/pdpdf-wordmark-dark.png",
+        assets / "branding/pdpdf-logo-dark.png",
         Path("pdf_annotator/services/review_contract/prompt.txt"),
         Path("pdf_annotator/services/review_contract/textual_prompt.txt"),
     ):
+        verify_asset(relative, root / "src" / relative)
+    for direction in ("up", "down", "left", "right"):
+        relative = assets / "scrollbar" / f"arrow-{direction}.png"
         verify_asset(relative, root / "src" / relative)
     verify_asset(Path("pdf_annotator/pyproject.toml"), root / "pyproject.toml")
     app_translations = Path("pdf_annotator/translations")

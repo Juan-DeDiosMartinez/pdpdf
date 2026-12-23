@@ -86,6 +86,11 @@ def localize_item(index: int, item: dict[str, Any], matcher: PageMatcher | None,
             value and value.strip() for value in (before, after)):
         candidates = matcher.code_wrapped_candidates(query)
         wrapped = bool(candidates)
+        if not wrapped and before and after:
+            file_match = matcher.wrapped_file(query, before, after)
+            if file_match is not None:
+                candidates = [file_match]
+                result.context_match_count = 1
     result.candidate_count = len(candidates)
     if not candidates:
         result.reason = "target_not_found_in_native_text" if matcher.runs else "no_native_text_on_page"

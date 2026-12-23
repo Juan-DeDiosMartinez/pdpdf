@@ -1,6 +1,6 @@
 """Snapshot proof, live reconfirmation and one-use mutation authorization."""
 
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 import hmac
 from secrets import token_bytes
@@ -9,7 +9,7 @@ from typing import Any, Callable
 import pymupdf
 
 from ..domain.annotation_commands import AnnotationCommand, CommandContext, CommandSource
-from ..domain.annotation_models import AnnotationModel
+from ..domain.annotation_models import AnnotationModel, AnnotationOwnership
 from ..domain.errors import DomainValidationError, MutationErrorCode
 from ..domain.identifiers import AnnotationId, new_command_id
 from ..domain.kinds import AnnotationKind
@@ -25,6 +25,7 @@ from .review_targets import localized_command
 from .text_service import WorkerTextService
 
 
+MAX_RANGE_PROOFS = 128
 OPERATIONS = {"replace": AnnotationKind.REPLACE_TEXT, "delete": AnnotationKind.DELETE_TEXT,
               "insert": AnnotationKind.INSERT_TEXT, "comment": AnnotationKind.STICKY_NOTE}
 
@@ -64,12 +65,43 @@ def _target_conflict(left: Any, right: Any) -> bool:
             and any(_quad_rect(a).intersects(_quad_rect(b)) for a in left.quads for b in right.quads))
 
 
+def _row_conflict(x: pymupdf.Rect, y: pymupdf.Rect, protected: bool) -> bool:
+    # Separate, proven rows can share ascender/descent space only.
+    return x.intersects(y) and (protected or x.y0 <= (y.y0 + y.y1) / 2 <= x.y1
+                                or y.y0 <= (x.y0 + x.y1) / 2 <= y.y1)
+
+
+@dataclass(frozen=True)
+class _RangeProof:
+    target: TextRangeTarget
+    run: int
+    block: int
+    start: int
+    end: int
+    rows: tuple[int, ...]
+
+    def conflict(self, prior: "_RangeProof") -> bool | None:
+        a, b = self.target, prior.target
+        if (self.run != prior.run or self.block != prior.block
+                or a.snapshot_id != b.snapshot_id or a.snapshot_id is None):
+            return None
+        # Run offsets are half-open, worker character indices inclusive.
+        if (max(self.start, prior.start) < min(self.end, prior.end)
+                or max(a.start_char_index, b.start_char_index) <= min(a.end_char_index, b.end_char_index)):
+            return True
+        return any(_row_conflict(_quad_rect(x), _quad_rect(y), abs(i - j) != 1)
+                   for i, x in zip(self.rows, a.quads, strict=True)
+                   for j, y in zip(prior.rows, b.quads, strict=True))
+
+
 class ReviewApplicationWorker:
-    """Lives in the PDF process. Only the current command permit is retained."""
+    """Lives in the PDF process. One-use permits and bounded evidence for the current review page."""
 
     def __init__(self, snapshots: ReviewSnapshotStore) -> None:
         self._snapshots = snapshots
         self._key = token_bytes(32)
+        self._range_scope = None
+        self._ranges: dict[str, _RangeProof] = {}
         self._authorized: AnnotationCommand | None = None
         self._guard: Callable[[], None] | None = None
         self._compare_ranges: Callable[[AnnotationModel], bool | None] | None = None
@@ -105,7 +137,7 @@ class ReviewApplicationWorker:
         return {"location": proof, "seal": self._seal(data, proof)}
 
     def confirm(self, data: dict, service: WorkerTextService, identity: FileIdentity) -> dict:
-        self.clear()
+        self._clear_permit()
         snapshot, annotation_id, proposal, number = self._base(data, confirmed=True)
         proof = data["location"]
         if not hmac.compare_digest(data["seal"], self._seal(data, proof)):
@@ -138,15 +170,50 @@ class ReviewApplicationWorker:
                                for char in service.chunk(number, index.page_text_id, i).characters)
         self._authorized = localized_command(service, context, annotation_id, live, proposal,
                                              matcher, index, characters, match_block=False)
+        target = self._authorized.target
+        if isinstance(target, TextRangeTarget):
+            self._bind_range(target, context, annotation_id, live, matcher, data["job_id"], proof["page_digest"])
         return {"status": "confirmed", "command": command_to_payload(self._authorized),
                 "live_status": live.status}
+
+    def _bind_range(self, target: TextRangeTarget, context: CommandContext, annotation_id: AnnotationId,
+                    live: Localization, matcher: PageMatcher, job_id: str, digest: str) -> None:
+        scope = (context.review_snapshot_id, job_id, context.document_generation, target.page_index, digest)
+        if scope != self._range_scope:
+            self._ranges.clear()
+            self._range_scope = scope
+        source = live.source_range
+        run = matcher.runs[source["run_index"]]
+        lines = [line for line in run.lines
+                 if line.start < source["end_exclusive"] and line.end > source["start"]]
+        if (len(lines) == len(target.quads) and len({line.block_index for line in lines}) == 1
+                and all(line.direction == (1., 0.) and line.line_index not in run.unsupported_insertion_lines
+                        for line in lines)):
+            current = _RangeProof(target, source["run_index"], lines[0].block_index,
+                                  source["start"], source["end_exclusive"],
+                                  tuple(line.line_index for line in lines))
+
+            def compare(other: AnnotationModel) -> bool | None:
+                prior = self._ranges.get(other.annotation_id.value)
+                if (prior is None or other.ownership != AnnotationOwnership.CREATED_BY_APP
+                        or other.source != CommandSource.AI or other.document_id != context.document_id
+                        or other.document_generation != context.document_generation or other.target != prior.target):
+                    return None
+                return current.conflict(prior)
+
+            self._compare_ranges = compare
+            # A proof alone grants nothing. Authorization also requires the
+            # adapter's actual model with the identical worker-issued target.
+            self._ranges[annotation_id.value] = current
+            if len(self._ranges) > MAX_RANGE_PROOFS:
+                del self._ranges[next(iter(self._ranges))]
 
     def authorize(self, command: AnnotationCommand, adapter: Any, identity: FileIdentity) -> None:
         if self._authorized != command:
             raise DomainValidationError(MutationErrorCode.STALE_TEXT_TARGET)
         guard = self._guard
         compare_ranges = self._compare_ranges
-        self.clear()
+        self._clear_permit()
         try:
             self._snapshots.checked_snapshot(command.context.review_snapshot_id)
         except ReviewError:
@@ -194,6 +261,11 @@ class ReviewApplicationWorker:
         self._compare_ranges = compare_ranges
 
     def clear(self) -> None:
+        self._ranges.clear()
+        self._range_scope = None
+        self._clear_permit()
+
+    def _clear_permit(self) -> None:
         self._authorized = None
         self._guard = None
         self._compare_ranges = None

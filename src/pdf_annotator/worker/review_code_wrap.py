@@ -1,6 +1,7 @@
-"""Local typographic evidence for PDF line wraps inside member calls."""
+"""Local typographic evidence for line wraps in code and file attributes."""
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import islice
 
@@ -15,6 +16,30 @@ MAX_QUERY = 256
 MAX_BOUNDARIES = 64
 MAX_PREFIX = 4096
 MAX_GRAPHICS = 4096
+
+# Only quoted local basenames. A dot in prose or in a URL is not evidence.
+FILE_ATTRIBUTE = re.compile(
+    r"""(?<!\S)(?:href|src)=(?P<opening>["'“”])[A-Za-z0-9_][A-Za-z0-9_-]*\."""
+    r"""(?P<separator>\n)(?:html?|jpe?g|png|gif|svg|pdf)(?P<closing>["'”])""")
+
+
+def file_break_offsets(text: str) -> Iterator[int]:
+    for match in FILE_ATTRIBUTE.finditer(text):
+        # Preserve even a typographically incorrect right quote at both ends.
+        opening = match["opening"]
+        if match["closing"] == ("”" if opening == "“" else opening):
+            yield match.start("separator")
+
+
+def file_separator(previous: dict, current: dict) -> bool:
+    left, right = previous["spans"][-1], current["spans"][0]
+    if not left.get("font") or any(left[k] != right[k] for k in ("font", "size", "color", "flags")):
+        return False
+    x, y = previous["spans"][0]["chars"][0]["origin"]
+    next_x, next_y = right["chars"][0]["origin"]
+    size = left["size"]
+    return (abs(next_x - x) <= .35 * size and size <= next_y - y <= 1.5 * size
+            and not previous["spans"][0]["chars"][0]["c"].isspace())
 
 
 @dataclass(frozen=True)

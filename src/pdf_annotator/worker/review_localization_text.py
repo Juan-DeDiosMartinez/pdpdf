@@ -13,7 +13,8 @@ import pymupdf
 from pdf_annotator.domain.geometry import PageBounds, PdfPoint, PdfQuad
 from pdf_annotator.domain.text import TextCharacter, TextLine, selection_from_characters
 from .review_code_wrap import (
-    MAX_BOUNDARIES, MAX_GRAPHICS, MAX_PREFIX, MAX_QUERY, MEMBER, CodeWrap, member_call_wrap, safe_prefix,
+    FILE_ATTRIBUTE, MAX_BOUNDARIES, MAX_GRAPHICS, MAX_PREFIX, MAX_QUERY, MEMBER, CodeWrap,
+    file_break_offsets, file_separator, member_call_wrap, safe_prefix,
 )
 
 
@@ -34,6 +35,7 @@ class TextRun:
     unsupported_insertion_lines: frozenset[int]
     code_font: bool
     code_wraps: tuple[CodeWrap, ...] = ()
+    file_breaks: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -109,13 +111,17 @@ def build_run(raw_lines: list[tuple[int, dict]], bounds: PageBounds) -> TextRun:
     unsupported = set()
     code_font = False
     code_wraps: list[CodeWrap] = []
+    file_breaks: list[int] = []
     for line_index, (block_index, raw_line) in enumerate(raw_lines):
         if line_index:
             previous_block, previous_line = raw_lines[line_index - 1]
-            if text and text[-1] == "." and previous_block == block_index and len(code_wraps) <= MAX_BOUNDARIES:
-                wrap = member_call_wrap(previous_line, raw_line, len(glyphs))
-                if wrap is not None:
-                    code_wraps.append(wrap)
+            if text and text[-1] == "." and previous_block == block_index:
+                if len(file_breaks) <= MAX_BOUNDARIES and file_separator(previous_line, raw_line):
+                    file_breaks.append(len(glyphs))
+                if len(code_wraps) <= MAX_BOUNDARIES:
+                    wrap = member_call_wrap(previous_line, raw_line, len(glyphs))
+                    if wrap is not None:
+                        code_wraps.append(wrap)
             text.append("\n")
             glyphs.append(None)
         start = len(glyphs)
@@ -150,7 +156,8 @@ def build_run(raw_lines: list[tuple[int, dict]], bounds: PageBounds) -> TextRun:
                 previous = record
         if len(glyphs) > start:
             lines.append(TextLine(line_index, block_index, start, len(glyphs), direction))
-    return TextRun("".join(text), tuple(glyphs), tuple(lines), frozenset(unsupported), code_font, tuple(code_wraps))
+    return TextRun("".join(text), tuple(glyphs), tuple(lines), frozenset(unsupported), code_font,
+                   tuple(code_wraps), tuple(file_breaks))
 
 
 def split_ligature(previous: dict, current: dict) -> bool:
@@ -377,24 +384,10 @@ class PageMatcher:
         prefix = normalized(before).text.strip()
         suffix = normalized(after).text.strip()
         view = self.dehyphenated.get(match.run_index, self.views[match.run_index])
-        spans = view.source_spans
-        left = bisect_left(spans, (match.start,))
-        right = bisect_left(spans, (match.end,))
-        if (left == right or spans[left][0] != match.start or spans[right - 1][1] != match.end
-                or (left and word_character(view.text[left - 1]) and word_character(view.text[left]))
-                or (right < len(spans) and word_character(view.text[right - 1]) and word_character(view.text[right]))):
+        extent = self._context_extent(run, match, view, prefix, suffix)
+        if extent is None:
             return False
-        lhs, rhs = view.text[:left].rstrip(), view.text[right:].lstrip()
-        cut = len(lhs) - len(prefix)
-        if (not prefix or not suffix or not lhs.endswith(prefix) or not rhs.startswith(suffix)
-                or (cut and word_character(lhs[cut - 1]) and word_character(prefix[0]))
-                or (len(rhs) > len(suffix) and word_character(rhs[len(suffix)]) and word_character(suffix[-1]))):
-            return False
-
-        start = spans[cut][0]
-        end = spans[len(view.text) - len(rhs) + len(suffix) - 1][1]
-        if SEPARATOR in run.text[start:end] or run.text.count("\n", start, end) > MAX_BOUNDARIES:
-            return False
+        start, end = extent
         # A visible hyphen is ambiguous. Keep it when the unbroken compound
         # occurs on the page, or the next line starts like a new sentence.
         for split in LINE_HYPHEN.finditer(run.text, start, end):
@@ -410,6 +403,56 @@ class PageMatcher:
                                                        for other in self.runs):
                 return False
         return self._continuous_layout(run, start, end)
+
+    @staticmethod
+    def _context_extent(run: TextRun, match: Match, view: TextView,
+                        prefix: str, suffix: str) -> tuple[int, int] | None:
+        spans = view.source_spans
+        left = bisect_left(spans, (match.start,))
+        right = bisect_left(spans, (match.end,))
+        if (left == right or spans[left][0] != match.start or spans[right - 1][1] != match.end
+                or (left and word_character(view.text[left - 1]) and word_character(view.text[left]))
+                or (right < len(spans) and word_character(view.text[right - 1]) and word_character(view.text[right]))):
+            return None
+        lhs, rhs = view.text[:left].rstrip(), view.text[right:].lstrip()
+        cut = len(lhs) - len(prefix)
+        if (not prefix or not suffix or not lhs.endswith(prefix) or not rhs.startswith(suffix)
+                or (cut and word_character(lhs[cut - 1]) and word_character(prefix[0]))
+                or (len(rhs) > len(suffix) and word_character(rhs[len(suffix)]) and word_character(suffix[-1]))):
+            return None
+
+        start = spans[cut][0]
+        end = spans[len(view.text) - len(rhs) + len(suffix) - 1][1]
+        if SEPARATOR in run.text[start:end] or run.text.count("\n", start, end) > MAX_BOUNDARIES:
+            return None
+        return start, end
+
+    def wrapped_file(self, query: str, before: str, after: str) -> Match | None:
+        if not 0 < len(query) <= MAX_QUERY or "\n" in query:
+            return None
+        native = query.replace(".", ".\n")
+        if not FILE_ATTRIBUTE.fullmatch(native):
+            return None
+        if sum(len(run.file_breaks) for run in self.runs) > MAX_BOUNDARIES:
+            return None
+        hits = list(islice((Match(i, a, b) for i, run in enumerate(self.runs)
+                            for a, b in occurrences(run.text, native)), 2))
+        if len(hits) != 1:
+            return None
+        hit = hits[0]
+        run = self.runs[hit.run_index]
+        # An adjacent attribute may itself wrap inside the supplied context.
+        # Omit only proven synthetic separators, retaining native source offsets.
+        breaks = set(run.file_breaks).intersection(file_break_offsets(run.text))
+        if hit.start + native.index("\n") not in breaks:
+            return None
+        ordinary = self.views[hit.run_index]
+        kept = [i for i, (a, b) in enumerate(ordinary.source_spans) if a not in breaks or b != a + 1]
+        view = TextView("".join(ordinary.text[i] for i in kept), tuple(ordinary.source_spans[i] for i in kept))
+        extent = self._context_extent(run, hit, view, normalized(before).text.strip(), normalized(after).text.strip())
+        if extent and self._continuous_layout(run, *extent):
+            return hit
+        return None
 
     def _continuous_layout(self, run: TextRun, start: int, end: int) -> bool:
         lines = [line for line in run.lines if line.end > start and line.start < end]

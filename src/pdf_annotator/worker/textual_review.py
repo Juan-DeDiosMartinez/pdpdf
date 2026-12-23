@@ -28,7 +28,7 @@ from ..domain.targets import TextInsertionTarget, TextRangeTarget
 from ..domain.textual_review_limits import MAX_BATCH_PROPOSALS, MAX_SESSION_PROPOSALS
 from ..services.review_application import proposal_identity
 from .editorial_geometry import EditorialGeometry
-from .review_application import _quad_rect, _signature, _unchanged
+from .review_application import _quad_rect, _row_conflict, _signature, _unchanged
 from .review_snapshot import ReviewError, fingerprint
 from .save_validation import Ref, _parse
 from .selective_note_evidence import scan_note_geometry
@@ -57,10 +57,7 @@ def _textual_range_conflict(left: EditorialLocation, right: EditorialLocation) -
             same_row = (a.source.block, a.source.line) == (b.source.block, b.source.line)
             for x in map(_quad_rect, a.quads):
                 for y in map(_quad_rect, b.quads):
-                    # Separate, proven rows can share ascender/descent space.
-                    # Preserve the guard when either quad reaches the other's midline.
-                    if x.intersects(y) and (same_row or x.y0 <= (y.y0+y.y1)/2 <= x.y1
-                                            or y.y0 <= (x.y0+x.y1)/2 <= y.y1):
+                    if _row_conflict(x, y, same_row):
                         return True
     return False
 

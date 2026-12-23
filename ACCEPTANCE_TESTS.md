@@ -1988,3 +1988,16 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
   provenienza e riservatezza. **AT-RC-02–04, AT-I18N-09 e AT-M38-05** richiedono
   il collaudo manuale sulla candidata. Includere il contrasto, l’adattamento
   dei riquadri e il rifiuto del ridimensionamento con overflow.
+
+## M44.4 — Pubblicazione e installazione stabile di v0.22.1
+
+- **Collaudo manuale complessivo PASS**, confermato dall’utente sulla
+  candidata M44.3, già verificata staticamente per AT-RC-01.
+- **Pubblicazione PASS**. Tag sul commit compilato, quattro asset
+  approvati e note bilingui.
+- **Installazione stabile PASS per le verifiche statiche**. Inventari
+  della v0.22.1 e del backup v0.22.0, collegamenti, registrazione
+  Apri con, profilo e associazione PDF verificati.
+- Avvio dello stabile e verifiche Adobe specifiche **NOT RUN**.
+  La suite completa successiva a M44.2a resta **NOT RUN**.
+  [Rapporto M44.4](M44_4_REPORT.md)

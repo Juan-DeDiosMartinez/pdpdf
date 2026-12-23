@@ -12,7 +12,7 @@
   l’editor. Per le annotazioni create nella sessione, il ridimensionamento
   manuale viene rifiutato se taglierebbe il testo.
 
-La candidata portabile Windows x64 richiede il Microsoft Visual C++
+La versione portabile Windows x64 richiede il Microsoft Visual C++
 Redistributable x64 di sistema. Tenere `_internal` accanto a `pdpdf.exe`.
 
 ## English
@@ -27,5 +27,5 @@ Redistributable x64 di sistema. Tenere `_internal` accanto a `pdpdf.exe`.
   For annotations created in the current session, manual resizing is
   rejected if it would clip the text.
 
-The Windows x64 portable candidate requires the system Microsoft Visual C++
+The Windows x64 portable release requires the system Microsoft Visual C++
 Redistributable x64. Keep `_internal` next to `pdpdf.exe`.

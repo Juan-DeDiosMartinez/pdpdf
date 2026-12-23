@@ -1204,3 +1204,11 @@ Consolidare M43.2–M43.6, M44.1a e M44.2a e preparare una candidata
 portabile Windows x64 Windowed con CRT di sistema da un commit esatto.
 Eseguire AT-RC-01 e le sole verifiche mirate di packaging. Il collaudo
 manuale della candidata precede pubblicazione e aggiornamento dello stabile.
+
+### M44.4 — Pubblicazione di pdpdf v0.22.1
+
+Collaudo manuale complessivo della candidata confermato dall’utente.
+Release stabile dal commit compilato, con note IT/EN. Aggiornamento
+dello stabile con backup verificato della v0.22.0.
+[Release v0.22.1](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.22.1) ·
+[Rapporto M44.4](M44_4_REPORT.md)

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.22.1 — Candidata pdpdf Windows x64
+## 0.22.1 — pdpdf Windows x64
 
 - Localizzazione più affidabile delle correzioni IA e istruzioni multimodali
   più precise per indicare il punto di inserimento.

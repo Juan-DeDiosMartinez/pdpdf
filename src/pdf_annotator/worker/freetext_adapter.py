@@ -1,13 +1,15 @@
 """App-owned PDF FreeText adapter, confined to the document worker process."""
 
+from dataclasses import replace
 from html import escape
-from typing import Any
+from typing import Any, Callable
 
 from ..domain.annotation_commands import (CreateFreeText, DeleteAnnotation, MoveFreeText,
                                            ResizeFreeText, TransferFreeText, UpdateFreeText)
 from ..domain.annotation_models import AnnotationModel, AnnotationOwnership
 from ..domain.errors import DomainValidationError, MutationErrorCode
-from ..domain.geometry import PdfRect
+from ..domain.free_text_layout import TEXT_BOX_CONTENT_PADDING
+from ..domain.geometry import PdfPoint, PdfRect
 from ..domain.identifiers import PdfBackingReference
 from ..domain.kinds import AnnotationKind
 from ..domain.rich_text import RichText, RichTextRun
@@ -15,22 +17,35 @@ from ..domain.styles import FreeTextStyle
 from ..domain.targets import RectTarget
 from .annotation_dispatch import AppliedMutation
 
+_WORD_WRAP = "overflow-wrap:break-word;"
+
 
 def create_free_text(document: Any, command: CreateFreeText) -> AppliedMutation:
     page = document.load_page(command.target.page_index)
-    annotation = _add(document, page, command.target.rect, command.rich_text, command.style,
-                      command.annotation_id.value, author=command.metadata.author if command.metadata else None)
+    rect = command.target.rect
+    cap = rect.x1 - rect.x0 if command.fit_to_text else None
+    if command.fit_to_text:
+        rect = _fit_rect(page, rect, command.rich_text, command.style, cap)
+    target = RectTarget(command.target.page_index, rect)
+    annotation = _add(document, page, rect, command.rich_text, command.style,
+                      command.annotation_id.value, wrap=command.fit_to_text,
+                      author=command.metadata.author if command.metadata else None)
     model = AnnotationModel(
         command.annotation_id, command.context.document_id, command.context.document_generation,
-        AnnotationKind.TEXT_BOX, command.target, command.text, command.style,
+        AnnotationKind.TEXT_BOX, target, command.text, command.style,
         AnnotationOwnership.CREATED_BY_APP, command.context.source,
-        PdfBackingReference(command.annotation_id.value, annotation.xref), command.rich_text, command.metadata)
+        PdfBackingReference(command.annotation_id.value, annotation.xref), command.rich_text,
+        command.metadata, cap)
     return AppliedMutation(annotation=model)
 
 
 def update_free_text(document: Any, command: UpdateFreeText,
                      model: AnnotationModel) -> AppliedMutation:
-    return _replace(document, model, model.target.rect, command.rich_text, command.style)
+    rect = model.target.rect
+    if command.fit_to_text:
+        rect = _fit_rect(document.load_page(model.page_index), rect, command.rich_text,
+                         command.style, model.auto_fit_width)
+    return _replace(document, model, rect, command.rich_text, command.style, wrap=command.fit_to_text)
 
 
 def move_free_text(document: Any, command: MoveFreeText,
@@ -45,7 +60,8 @@ def move_free_text(document: Any, command: MoveFreeText,
 def resize_free_text(document: Any, command: ResizeFreeText,
                      model: AnnotationModel) -> AppliedMutation:
     rich_text = _model_rich_text(model)
-    return _replace(document, model, command.target.rect, rich_text, model.style)
+    return _replace(document, replace(model, auto_fit_width=None), command.target.rect,
+                    rich_text, model.style, validate_fit=True)
 
 
 def transfer_free_text(document: Any, command: TransferFreeText,
@@ -62,7 +78,8 @@ def transfer_free_text(document: Any, command: TransferFreeText,
     replacement = None
     try:
         replacement = _add(document, destination_page, command.target.rect, rich_text,
-                           model.style, model.annotation_id.value, author=existing.info.get("title") or None)
+                           model.style, model.annotation_id.value, wrap=_has_word_wrap(document, existing),
+                           author=existing.info.get("title") or None)
         source_page.delete_annot(existing)
     except Exception:
         if replacement is not None:
@@ -72,7 +89,8 @@ def transfer_free_text(document: Any, command: TransferFreeText,
         model.annotation_id, model.document_id, model.document_generation,
         AnnotationKind.TEXT_BOX, command.target, model.text, model.style,
         model.ownership, model.source,
-        PdfBackingReference(model.annotation_id.value, replacement.xref), rich_text, model.metadata)
+        PdfBackingReference(model.annotation_id.value, replacement.xref), rich_text, model.metadata,
+        model.auto_fit_width)
     return AppliedMutation(annotation=updated)
 
 
@@ -86,7 +104,7 @@ def delete_free_text(document: Any, command: DeleteAnnotation) -> AppliedMutatio
 
 
 def _replace(document: Any, model: AnnotationModel, rect: PdfRect, rich_text: RichText,
-             style: FreeTextStyle) -> AppliedMutation:
+             style: FreeTextStyle, *, wrap: bool = False, validate_fit: bool = False) -> AppliedMutation:
     if (model.kind != AnnotationKind.TEXT_BOX or not isinstance(model.target, RectTarget)
             or not isinstance(model.style, FreeTextStyle) or model.text is None):
         raise DomainValidationError(MutationErrorCode.ANNOTATION_NOT_FOUND)
@@ -94,16 +112,21 @@ def _replace(document: Any, model: AnnotationModel, rect: PdfRect, rich_text: Ri
     existing = _find(page, model.annotation_id.value)
     if existing is None:
         raise DomainValidationError(MutationErrorCode.ANNOTATION_NOT_FOUND)
+    wrap = wrap or _has_word_wrap(document, existing)
+    if validate_fit:
+        _check_resize_fit(rect, rich_text, style, wrap=wrap)
     replacement = None
     try:
         replacement = _add(document, page, rect, rich_text, style, model.annotation_id.value,
+                           wrap=wrap,
                            author=existing.info.get("title") or None)
         page.delete_annot(existing)
         target = RectTarget(model.page_index, rect)
         updated = AnnotationModel(
             model.annotation_id, model.document_id, model.document_generation,
             AnnotationKind.TEXT_BOX, target, rich_text.plain, style, model.ownership, model.source,
-            PdfBackingReference(model.annotation_id.value, replacement.xref), rich_text, model.metadata)
+            PdfBackingReference(model.annotation_id.value, replacement.xref), rich_text, model.metadata,
+            model.auto_fit_width)
         return AppliedMutation(annotation=updated)
     except Exception:
         if replacement is not None:
@@ -111,8 +134,86 @@ def _replace(document: Any, model: AnnotationModel, rect: PdfRect, rich_text: Ri
         raise
 
 
+def _text_insets(style: FreeTextStyle) -> tuple[float, float]:
+    # Match the native rich FreeText Story defaults. Its text area subtracts
+    # three times the padding (twice the stroke width); keep a further small
+    # reserve for the visible glyph edges and the native clip.
+    return (6 * style.border_width + 2 * TEXT_BOX_CONTENT_PADDING,
+            2 * (style.border_width + TEXT_BOX_CONTENT_PADDING))
+
+
+def _text_height_measure(rich: RichText, style: FreeTextStyle, available_height: float,
+                         *, wrap: bool) -> Callable[[float], float]:
+    import pymupdf
+
+    story = pymupdf.Story(_rich_markup(rich, wrap=wrap), em=style.font_size, user_css=(
+        "@page{margin:0} body{margin:0;line-height:1.2;white-space:pre-wrap;} p{margin:0} "
+        f"body{{{_default_style(style)}}}"))
+
+    def measure(content_width: float) -> float:
+        if content_width <= 0 or available_height <= 0:
+            return float("inf")
+        story.reset()
+        more, filled = story.place((0, 0, content_width, available_height))
+        return float("inf") if more or filled[2] > content_width + .01 else filled[3]
+
+    return measure
+
+
+def _check_resize_fit(rect: PdfRect, rich: RichText, style: FreeTextStyle, *, wrap: bool) -> None:
+    horizontal_inset, vertical_inset = _text_insets(style)
+    available_height = rect.y1 - rect.y0 - vertical_inset
+    measure = _text_height_measure(rich, style, available_height, wrap=wrap)
+    if measure(rect.x1 - rect.x0 - horizontal_inset) > available_height:
+        raise DomainValidationError(MutationErrorCode.TEXT_OVERFLOW)
+
+
+def _fit_rect(page: Any, rect: PdfRect, rich: RichText, style: FreeTextStyle,
+              cap: float | None, *, anchor: PdfPoint | None = None) -> PdfRect:
+    stroke = style.border_width / 2
+    page_width, page_height = _unrotated_size(page)
+    horizontal_inset, vertical_inset = _text_insets(style)
+    width = min(cap, page_width - 2 * stroke) if cap is not None else rect.x1 - rect.x0
+    measure = _text_height_measure(rich, style, page_height - vertical_inset, wrap=True)
+    content_width = width - horizontal_inset
+    height = measure(content_width)
+    if cap is not None and height < float("inf"):
+        # If the cap already wraps the text, retain it. Otherwise find the
+        # smallest width that preserves the unwrapped height (including LFs).
+        if height <= measure(1_000_000) + .01:
+            low, high = min(content_width, max(1.0, 12 - horizontal_inset)), content_width
+            while high - low > .125:
+                middle = (low + high) / 2
+                if measure(middle) <= height + .01:
+                    high = middle
+                else:
+                    low = middle
+            width = high + horizontal_inset
+    height = max(12.0, height + vertical_inset)
+    if height > page_height or width > page_width:
+        raise DomainValidationError(MutationErrorCode.TEXT_OVERFLOW)
+    if cap is None and height <= rect.y1 - rect.y0:
+        return rect
+    # Prefer space for the stroke, but retain a manually chosen width even if
+    # the box already spans the entire page.
+    edge_x = min(stroke, (page_width - width) / 2)
+    edge_y = min(stroke, (page_height - height) / 2)
+    x = max(edge_x, min(rect.x0, page_width - edge_x - width))
+    y = max(edge_y, min(rect.y0, page_height - edge_y - height))
+    if anchor is not None and x <= anchor.x <= x + width and y <= anchor.y <= y + height:
+        gap = 1.0
+        positions = ((anchor.x - width - gap, y), (anchor.x + gap, y),
+                     (x, anchor.y - height - gap), (x, anchor.y + gap))
+        valid = [(a, b) for a, b in positions if edge_x <= a <= page_width - edge_x - width
+                 and edge_y <= b <= page_height - edge_y - height]
+        if not valid:
+            raise DomainValidationError(MutationErrorCode.TEXT_OVERFLOW)
+        x, y = min(valid, key=lambda point: abs(point[0] - x) + abs(point[1] - y))
+    return PdfRect(x, y, x + width, y + height)
+
+
 def _add(document: Any, page: Any, rect: PdfRect, rich_text: RichText, style: FreeTextStyle,
-         annotation_id: str, *, callout=None, author: str | None = None) -> Any:
+         annotation_id: str, *, callout=None, author: str | None = None, wrap: bool = False) -> Any:
     import pymupdf
 
     annotation = page.add_freetext_annot(
@@ -138,7 +239,7 @@ def _add(document: Any, page: Any, rect: PdfRect, rich_text: RichText, style: Fr
     default = rich_text.runs[0]
     _family, resource = _pdf_font(style.font_family)
     da = f"{_pdf_rgb(style.border)} rg /{resource} {style.font_size:g} Tf"
-    document.xref_set_key(annotation.xref, "RC", pymupdf.get_pdf_str(_rich_markup(rich_text)))
+    document.xref_set_key(annotation.xref, "RC", pymupdf.get_pdf_str(_rich_markup(rich_text, wrap=wrap)))
     document.xref_set_key(annotation.xref, "DS", pymupdf.get_pdf_str(_default_style(style)))
     document.xref_set_key(annotation.xref, "DA", pymupdf.get_pdf_str(da))
     if callout is None:
@@ -158,7 +259,13 @@ def _find(page: Any, annotation_id: str) -> Any | None:
     return None
 
 
-def _rich_markup(rich_text: RichText) -> str:
+def _has_word_wrap(document: Any, annotation: Any) -> bool:
+    # Inspect the opening body tag only, never the user's text in a span.
+    markup = document.xref_get_key(annotation.xref, "RC")[1]
+    return _WORD_WRAP in markup.partition("<body")[2].partition(">")[0]
+
+
+def _rich_markup(rich_text: RichText, *, wrap: bool = False) -> str:
     """Generate the only Acrobat-compatible XHTML accepted by the worker.
 
     User input never becomes markup. All text is escaped before its small,
@@ -166,6 +273,8 @@ def _rich_markup(rich_text: RichText) -> str:
     """
     first = rich_text.runs[0]
     body_style = _run_css(first) + "text-align:left;font-stretch:normal;"
+    if wrap:
+        body_style += _WORD_WRAP
     return ('<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" '
             'xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" '
             'xfa:APIVersion="Acrobat:26.1.0" xfa:spec="2.0.2" '
@@ -232,9 +341,12 @@ def _model_rich_text(model: AnnotationModel) -> RichText:
 
 
 def _translate_clamped(rect: PdfRect, page: Any, delta_x: float, delta_y: float) -> PdfRect:
-    width, height = page.rect.width, page.rect.height
-    if page.rotation in (90, 270):
-        width, height = height, width
+    width, height = _unrotated_size(page)
     dx = min(width - rect.x1, max(-rect.x0, float(delta_x)))
     dy = min(height - rect.y1, max(-rect.y0, float(delta_y)))
     return PdfRect(rect.x0 + dx, rect.y0 + dy, rect.x1 + dx, rect.y1 + dy)
+
+
+def _unrotated_size(page: Any) -> tuple[float, float]:
+    width, height = page.rect.width, page.rect.height
+    return (height, width) if page.rotation in (90, 270) else (width, height)

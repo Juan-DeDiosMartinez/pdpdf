@@ -66,8 +66,10 @@ def test_text_box_gesture_edit_move_resize_delete_uses_local_previews_only(
         assert model.style.fill is not None and model.style.border.red == pytest.approx(.86)
         assert not view.text_box_enabled and view._text_editor is None
         # The following drag is neutral object movement, not a second box draw.
-        center = _point(view, 0, (160, 100))
-        target = _point(view, 0, (190, 120))
+        rect = model.target.rect
+        x, y = (rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2
+        center = _point(view, 0, (x, y))
+        target = _point(view, 0, (x + 30, y + 20))
         count = session.worker.submitted_counts
         QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=center)
         QTest.mouseMove(view.viewport(), target, delay=2)
@@ -99,7 +101,7 @@ def test_text_box_gesture_edit_move_resize_delete_uses_local_previews_only(
         close_window_discard(window)
 
 
-def test_text_box_overflow_preserves_geometry_and_confirms_full_text(
+def test_text_box_wraps_and_fits_only_on_confirmation(
         tmp_path, app, pdf_fixture_copy):
     source = tmp_path / "m8-overflow-viewer.pdf"
     pdf_fixture_copy(source)
@@ -113,14 +115,15 @@ def test_text_box_overflow_preserves_geometry_and_confirms_full_text(
         assert view._text_editor is not None
         initial = view._editing_target.rect
         view._text_editor.setPlainText("questa frase non puo entrare in un riquadro cosi piccolo")
-        final_rect = view._editing_target.rect
-        assert final_rect.x0 == initial.x0 and final_rect.x1 == initial.x1
-        assert final_rect.y0 == initial.y0 and final_rect.y1 > initial.y1
+        assert view._editing_target.rect == initial
         assert view._text_editor.hasFocus()
         QTest.keyClick(view._text_editor, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
         wait_until(lambda: session.document_revision == 1)
         model = next(iter(session.annotations.values()))
-        assert model.target.rect == final_rect and model.text == "questa frase non puo entrare in un riquadro cosi piccolo"
+        final_rect = model.target.rect
+        assert (final_rect.x0, final_rect.y0, final_rect.x1) == (initial.x0, initial.y0, initial.x1)
+        assert final_rect.y1 > initial.y1
+        assert model.text == "questa frase non puo entrare in un riquadro cosi piccolo"
         view.set_text_box_enabled(False)
         QTest.mouseDClick(view.viewport(), Qt.MouseButton.LeftButton,
                            pos=_point(view, 0, (final_rect.x0 + 8, final_rect.y0 + 8)))
@@ -131,7 +134,7 @@ def test_text_box_overflow_preserves_geometry_and_confirms_full_text(
         close_window_discard(window)
 
 
-def test_text_box_auto_grow_uses_editor_layout_without_shrinking(tmp_path, app, pdf_fixture_copy):
+def test_text_box_shortens_width_after_editing_a_long_draft(tmp_path, app, pdf_fixture_copy):
     source = tmp_path / "m8-autogrow.pdf"; pdf_fixture_copy(source)
     window = MainWindow(); window.resize(900, 700); window.show()
     try:
@@ -145,17 +148,17 @@ def test_text_box_auto_grow_uses_editor_layout_without_shrinking(tmp_path, app, 
         assert editor is not None
         initial = view._editing_target.rect
         editor.setPlainText("una frase lunga che deve andare a capo nel riquadro stretto")
-        grown = view._editing_target.rect
-        assert grown.x0 == initial.x0 and grown.x1 == initial.x1 and grown.y1 > initial.y1
-        assert editor.geometry() == view._display_rect(0, grown).toAlignedRect()
+        assert view._editing_target.rect == initial
+        assert editor.geometry() == view._display_rect(0, initial).toAlignedRect()
         editor.setPlainText("breve")
-        assert view._editing_target.rect == grown
-        view.set_text_box_font_size(36)
-        assert view._editing_target.rect.y1 >= grown.y1
+        editor.selectAll()
+        view.set_text_box_font_size(20)
+        assert view._editing_target.rect == initial
         QTest.keyClick(editor, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
         wait_until(lambda: session.document_revision == 1)
         model = next(iter(session.annotations.values()))
-        assert model.target.rect == grown or model.target.rect.y1 >= grown.y1
+        assert model.target.rect.x1 < initial.x1
+        assert model.rich_text.runs[0].font_size == 20
     finally:
         close_window_discard(window)
 
@@ -271,7 +274,7 @@ def test_text_box_autoconfirms_for_tool_click_and_tab_change_without_double_comm
 
         view.set_pen_enabled(False)
         QTest.mouseDClick(view.viewport(), Qt.MouseButton.LeftButton,
-                           pos=_point(view, 0, (100, 85)))
+                           pos=_point(view, 0, (model.target.rect.x0 + 14, model.target.rect.y0 + 10)))
         assert view._text_editor is not None
         view._text_editor.setPlainText("Conferma dal click")
         QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton,
@@ -280,7 +283,7 @@ def test_text_box_autoconfirms_for_tool_click_and_tab_change_without_double_comm
         assert len(commands) == 2 and session.annotations[model.annotation_id.value].text == "Conferma dal click"
 
         QTest.mouseDClick(view.viewport(), Qt.MouseButton.LeftButton,
-                           pos=_point(view, 0, (100, 85)))
+                           pos=_point(view, 0, (model.target.rect.x0 + 14, model.target.rect.y0 + 10)))
         assert view._text_editor is not None
         view._text_editor.setPlainText("Conferma dal cambio tab")
         _open(window, second_path)
@@ -342,7 +345,8 @@ def test_text_box_cross_page_drag_keeps_the_new_preview_pending_then_transfers_o
         model = next(iter(session.annotations.values()))
         view.set_text_box_enabled(False)
         view.set_layout(LayoutMode.DOUBLE)
-        source_point = _point(view, 0, (200, 210))
+        rect = model.target.rect
+        source_point = _point(view, 0, ((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2))
         destination_point = _point(view, 1, (300, 260))
         QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=source_point)
         QTest.mouseMove(view.viewport(), destination_point, delay=1)

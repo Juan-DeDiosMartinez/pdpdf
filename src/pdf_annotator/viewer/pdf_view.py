@@ -84,6 +84,7 @@ NON_MOVABLE_TEXT_MARKUP_KINDS = frozenset((AnnotationKind.HIGHLIGHT,
                                             AnnotationKind.DELETE_TEXT,
                                             AnnotationKind.REPLACE_TEXT))
 RICH_COLOR_PROPERTY = QTextCharFormat.Property.UserProperty + 1
+RICH_SIZE_PROPERTY = RICH_COLOR_PROPERTY + 1
 
 
 def _uses_inventory_overlay(summary: AnnotationSummary) -> bool:
@@ -2179,7 +2180,8 @@ class PdfView(QAbstractScrollArea):
         painter = QPainter(self.viewport())
         try:
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-            painter.fillRect(event.rect(), QColor(COLORS.canvas))
+            background = QColor(COLORS.canvas)
+            painter.fillRect(event.rect(), background)
             if self.error_message:
                 painter.setPen(QColor(COLORS.warning))
                 painter.drawText(self.viewport().rect().adjusted(12, 0, -12, 0),
@@ -2447,7 +2449,6 @@ class PdfView(QAbstractScrollArea):
             editor.retain_next_focus_loss()
         self._apply_text_editor_style()
         self._position_text_editor()
-        self._grow_active_editor_to_fit(self._editing_rich_text)
         editor.show()
         editor.setFocus()
 
@@ -2464,51 +2465,18 @@ class PdfView(QAbstractScrollArea):
                 # reports the validation error without poisoning unrelated UI
                 # transitions or discarding the user's content.
                 return
-            self._grow_active_editor_to_fit(self._editing_rich_text)
 
-    def _grow_active_editor_to_fit(self, rich_text: RichText | None = None) -> bool:
-        """Grow an app-owned draft downwards only when its laid-out text needs it."""
-        editor, target, style = self._text_editor, self._editing_target, self._editing_style
-        if editor is None or target is None or style is None:
-            return False
-        # Imported profiles retain their externally verified geometry policy.
-        if self._editing_text_box_id is not None and self._editing_text_box_id.startswith("native:"):
-            return True
-        if not editor.toPlainText():
-            return True
-        rich = rich_text or self._editor_rich_text()
-        rect = self._editing_rect()
-        required_height = self._required_text_height(target.page_index, rect.x1 - rect.x0, style, rich)
-        if required_height <= rect.y1 - rect.y0 + .01:
-            return True
-
-        geometry = self.session.pages[target.page_index]
-        height = min(required_height, geometry.height_pt)
-        # Preserve width and the current/manual height as a floor. Reaching the
-        # lower page boundary may move the box up just enough to retain a valid
-        # canonical rectangle; neither case changes its Callout anchor.
-        y0 = min(rect.y0, geometry.height_pt - height)
-        y0 = max(0.0, y0)
-        grown = PdfRect(rect.x0, y0, rect.x1, y0 + height)
-        if isinstance(target, RectTarget):
-            self._editing_target = RectTarget(target.page_index, grown)
-        else:
-            self._editing_target = self._callout_target(target.page_index, grown, target.anchor)
-        self._position_text_editor()
-        self.viewport().update()
-        return required_height <= height + .01
-
-    def _required_text_height(self, page_index: int, width: float,
-                              style: FreeTextStyle, rich_text: RichText) -> float:
-        """Measure with the same QTextDocument configuration used for painting."""
-        zoom = self.coordinate_mapper(page_index).zoom
+    @classmethod
+    def _draft_text_height(cls, width: float, style: FreeTextStyle, rich_text: RichText) -> float:
+        """Size the initial Callout editor in canonical points."""
+        scale = 4.0
         document = QTextDocument()
-        self._apply_rich_text_document(document, rich_text, zoom, style.opacity)
-        document.setDocumentMargin(TEXT_BOX_CONTENT_PADDING)
-        content_width = max(1.0, (width - 2 * style.border_width) * zoom)
+        cls._apply_rich_text_document(document, rich_text, scale, style.opacity)
+        document.setDocumentMargin(TEXT_BOX_CONTENT_PADDING * scale)
+        content_width = max(1.0, (width - 2 * style.border_width) * scale)
         document.setTextWidth(content_width)
         content_height = document.documentLayout().documentSize().height()
-        return ceil((content_height + 2 * style.border_width * zoom) / zoom)
+        return ceil(content_height / scale + 2 * style.border_width)
 
     def _position_text_editor(self) -> None:
         if self._text_editor is None or self._editing_target is None:
@@ -2565,6 +2533,7 @@ class PdfView(QAbstractScrollArea):
         fmt.setFont(font)
         fmt.setForeground(QColor.fromRgbF(run.color.red, run.color.green, run.color.blue, opacity))
         fmt.setProperty(RICH_COLOR_PROPERTY, (run.color.red, run.color.green, run.color.blue))
+        fmt.setProperty(RICH_SIZE_PROPERTY, run.font_size)
         return fmt
 
     @classmethod
@@ -2598,6 +2567,7 @@ class PdfView(QAbstractScrollArea):
         if font_family is not None:
             fmt.setFontFamilies([_editor_font_family(font_family)])
         if font_size is not None:
+            fmt.setProperty(RICH_SIZE_PROPERTY, font_size)
             fmt.setProperty(QTextFormat.Property.FontPixelSize,
                             max(1, round(font_size * zoom)))
         if color is not None:
@@ -2613,17 +2583,12 @@ class PdfView(QAbstractScrollArea):
         self._text_editor.clear_retained_focus_loss()
         self._text_editor.setFocus(Qt.FocusReason.OtherFocusReason)
         self._editing_rich_text = self._editor_rich_text()
-        self._grow_active_editor_to_fit(self._editing_rich_text)
 
     def _editor_font_size(self, fmt: QTextCharFormat) -> float:
         fallback = (self._editing_style.font_size if self._editing_style is not None
                     else self.session.ui.text_box_font_size)
-        if self._editing_target is None:
-            return fallback
-        pixels = fmt.font().pixelSize()
-        size = (pixels / self.coordinate_mapper(self._editing_target.page_index).zoom
-                if pixels > 0 else fallback)
-        return size if 6 <= size <= 72 else fallback
+        stored = fmt.property(RICH_SIZE_PROPERTY)
+        return float(stored) if isinstance(stored, (int, float)) else fallback
 
     def _editor_font_family(self, fmt: QTextCharFormat) -> str:
         family = _pdf_font_family(fmt.font().family() or "")
@@ -2695,29 +2660,23 @@ class PdfView(QAbstractScrollArea):
             self.status_message(self.tr("The text is invalid."))
             self._text_editor.setFocus(Qt.FocusReason.OtherFocusReason)
             return False
-        if not self._grow_active_editor_to_fit(rich_text):
-            self.status_message(self.tr("The text does not fit in the available space on the page."))
-            return False
-        target = self._editing_target
-        if target is None:
-            return False
         context = CommandContext.create(self.session.document_id, self.session.document_generation,
                                         CommandSource.UI)
         if annotation_id is not None and annotation_id.startswith("native:"):
             return self.external_interaction.confirm_editor(annotation_id, rich_text, style)
         if annotation_id is None:
-            command = (CreateFreeText(context, target, text, style, rich_text=rich_text)
+            command = (CreateFreeText(context, target, text, style, rich_text=rich_text, fit_to_text=True)
                        if isinstance(target, RectTarget)
-                       else CreateCallout(context, target, text, style, rich_text=rich_text))
+                       else CreateCallout(context, target, text, style, rich_text=rich_text, fit_to_text=True))
         else:
             model = self.session.annotations.get(annotation_id)
             if model is None:
                 self.status_message(self.tr("The text box is no longer available."))
                 return False
             command = (UpdateFreeText(context, model.annotation_id, target.page_index, text, style,
-                                      rich_text) if isinstance(target, RectTarget)
+                                      rich_text, fit_to_text=True) if isinstance(target, RectTarget)
                        else UpdateCallout(context, model.annotation_id, target, text, style,
-                                          rich_text))
+                                          rich_text, fit_to_text=True))
         self.cancel_text_box_edit()
         return self._queue_text_box(command, target, text, rich_text, style)
 
@@ -3560,7 +3519,7 @@ class PdfView(QAbstractScrollArea):
                                        bold=self.session.ui.text_box_bold,
                                        italic=self.session.ui.text_box_italic)
         height = min(max(TEXT_BOX_MIN_SIZE,
-                         self._required_text_height(page_index, width, style, one_line)),
+                         self._draft_text_height(width, style, one_line)),
                      geometry.height_pt)
 
         def rect_at(x0: float, y0: float) -> PdfRect:

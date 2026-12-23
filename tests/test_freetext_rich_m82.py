@@ -341,7 +341,7 @@ def test_global_format_delta_preserves_per_run_attributes_and_pdf_rc(
         close_window_discard(window)
 
 
-def test_editor_auto_grows_on_paste_and_rich_format_without_shrinking(tmp_path, app, pdf_fixture_copy):
+def test_editor_fits_pasted_text_on_confirmation_only(tmp_path, app, pdf_fixture_copy):
     source = tmp_path / "m82-autogrow.pdf"; pdf_fixture_copy(source)
     window = MainWindow(); window.resize(1100, 800); window.show()
     try:
@@ -353,7 +353,7 @@ def test_editor_auto_grows_on_paste_and_rich_format_without_shrinking(tmp_path, 
         editor.paste()
         after_paste = view._editing_target.rect
         assert after_paste.x0 == target.rect.x0 and after_paste.x1 == target.rect.x1
-        assert after_paste.y1 > target.rect.y1
+        assert after_paste == target.rect
 
         # A single partial rich-text edit needs a wider box; the untouched
         # text remains in its original runs and the same editor retains focus.
@@ -361,18 +361,18 @@ def test_editor_auto_grows_on_paste_and_rich_format_without_shrinking(tmp_path, 
         editor.setTextCursor(cursor)
         view.set_text_box_font_size(72); view.set_text_box_bold(True); view.set_text_box_italic(True)
         after_format = view._editing_target.rect
-        assert after_format.y1 >= after_paste.y1 and editor.hasFocus()
+        assert after_format == after_paste and editor.hasFocus()
         assert view._editor_rich_text().runs[0].font_size == 72
 
         editor.selectAll()
         view.set_text_box_font_size(12); view.set_text_box_bold(False); view.set_text_box_italic(False)
-        assert view._editing_target.rect.y1 >= after_format.y1
+        assert view._editing_target.rect == after_format
         editor.setPlainText("a " * 20)
-        assert view._editing_target.rect.y1 >= after_format.y1
+        assert view._editing_target.rect == after_format
         committed_rect = view._editing_target.rect
         assert view._confirm_text_box_editor(); wait_until(lambda: session.document_revision == 1)
         model = next(iter(session.annotations.values()))
-        assert model.target.rect == committed_rect and model.text == "a " * 20
+        assert model.target.rect.y1 > committed_rect.y1 and model.text == "a " * 20
     finally:
         close_window_discard(window)
 
@@ -411,7 +411,10 @@ def test_resize_clamps_each_corner_and_commits_the_preview_once(tmp_path, app, p
             else:
                 assert clamped.y0 == pytest.approx(before.y0)
 
-        # The live bottom-right gesture previews and commits the exact geometry.
+        # A minimum-size preview is allowed during drag, but its commit must
+        # fail when the saved appearance could not show the formatted text.
+        results = []
+        window.manager.annotation_result.connect(results.append)
         display = view._display_rect(0, before)
         QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=display.bottomRight().toPoint())
         requested_point = _point(view, 0, (before.x0 + 2, before.y0 + 2))
@@ -419,7 +422,20 @@ def test_resize_clamps_each_corner_and_commits_the_preview_once(tmp_path, app, p
         move = view._text_box_move
         assert move is not None and move.rect is not None and move.rect != before
         assert session.annotations[annotation_id].target.rect == before  # local preview, no flash/commit
-        preview = move.rect
+        QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton, pos=requested_point)
+        wait_until(lambda: bool(results))
+        assert results[-1].error.code.value == "text_overflow"
+        assert session.document_revision == 1
+        assert session.annotations[annotation_id].target.rect == before
+        assert not view.pending_text_boxes
+
+        # A sufficient bottom-right resize still commits its exact preview.
+        QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=display.bottomRight().toPoint())
+        requested_point = _point(view, 0, (before.x1 + 35, before.y1 + 30))
+        QTest.mouseMove(view.viewport(), requested_point, delay=2)
+        preview = view._text_box_move.rect
+        assert preview != before
+        assert session.annotations[annotation_id].target.rect == before
         QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton, pos=requested_point)
         wait_until(lambda: session.document_revision == 2)
         assert session.annotations[annotation_id].target.rect == preview

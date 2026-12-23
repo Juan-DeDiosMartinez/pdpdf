@@ -112,7 +112,7 @@ def test_empty_freetext_persists_as_empty_native_contents(tmp_path, manager, mon
     assert record["contents"] == ["string", ""] and record["text"] == ""
 
 
-def test_edit_move_resize_delete_and_overflow_are_one_revision_each(
+def test_edit_move_resize_and_delete_commit_but_overflow_is_rejected(
         tmp_path, manager, monkeypatch, pdf_fixture_copy):
     source = tmp_path / "m8-edit.pdf"
     pdf_fixture_copy(source)
@@ -135,13 +135,18 @@ def test_edit_move_resize_delete_and_overflow_are_one_revision_each(
                               RectTarget(0, PdfRect(55, 58, 75, 76)))
     results = []
     manager.annotation_result.connect(results.append)
+    before = session.annotations[create.annotation_id.value]
     resized_small = manager.submit_annotation(overflow)
     assert resized_small.state == RequestState.PENDING
-    wait_until(lambda: session.document_revision == 5)
-    assert results[-1].success
-    assert session.annotations[create.annotation_id.value].target.rect == overflow.target.rect
+    wait_until(lambda: bool(results))
+    assert results[-1].command_id == overflow.context.command_id
+    assert not results[-1].success
+    assert results[-1].error.code == MutationErrorCode.TEXT_OVERFLOW
+    assert session.document_revision == 4
+    assert session.annotations[create.annotation_id.value] == before
+    assert _inspect(Path(str(source) + ".m8-export.pdf")) == report
     delete = DeleteAnnotation(CommandContext.create(session.document_id, 1), create.annotation_id, 0)
-    manager.submit_annotation(delete); wait_until(lambda: session.document_revision == 6)
+    manager.submit_annotation(delete); wait_until(lambda: session.document_revision == 5)
     assert _inspect(Path(str(source) + ".m8-export.pdf"))["records"] == []
 
 

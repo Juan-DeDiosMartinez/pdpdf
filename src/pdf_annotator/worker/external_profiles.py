@@ -83,10 +83,12 @@ def _css(text: str) -> dict[str, str]:
 
 def _format(css: dict[str, str], inherited: dict[str, str]) -> dict[str, str]:
     allowed = {"font-family", "font-size", "color", "font-weight", "font-style",
-               "font-stretch", "text-align"}
+               "font-stretch", "text-align", "overflow-wrap"}
     if set(css) - allowed:
         raise ValueError("Unrepresentable CSS property")
     merged = {**inherited, **css}
+    if merged.get("overflow-wrap", "normal") not in ("normal", "break-word"):
+        raise ValueError("Unrepresentable text wrapping")
     if merged.get("text-align", "left") != "left" or merged.get("font-stretch", "normal") != "normal":
         raise ValueError("Unrepresentable text layout")
     return merged

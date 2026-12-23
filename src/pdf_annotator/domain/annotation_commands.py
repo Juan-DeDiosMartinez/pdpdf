@@ -94,7 +94,11 @@ class CreateFreeText:
     rich_text: RichText | None = None
     metadata: EditorialMetadata | None = None
 
+    fit_to_text: bool = False
+
     def __post_init__(self) -> None:
+        if type(self.fit_to_text) is not bool:
+            raise ValueError("Invalid FreeText fitting request")
         _creation(self.context, self.target, self.style, self.annotation_id,
                   RectTarget, FreeTextStyle)
         validate_metadata(self.metadata, editorial=False)
@@ -118,7 +122,11 @@ class CreateCallout:
     rich_text: RichText | None = None
     metadata: EditorialMetadata | None = None
 
+    fit_to_text: bool = False
+
     def __post_init__(self) -> None:
+        if type(self.fit_to_text) is not bool:
+            raise ValueError("Invalid FreeText fitting request")
         _creation(self.context, self.target, self.style, self.annotation_id,
                   CalloutTarget, FreeTextStyle)
         validate_metadata(self.metadata, editorial=False)
@@ -141,7 +149,11 @@ class UpdateCallout:
     style: FreeTextStyle
     rich_text: RichText | None = None
 
+    fit_to_text: bool = False
+
     def __post_init__(self) -> None:
+        if type(self.fit_to_text) is not bool:
+            raise ValueError("Invalid FreeText fitting request")
         _freetext_identity(self.context, self.annotation_id, self.target.page_index)
         plain_text(self.text, allow_empty=True)
         if not isinstance(self.style, FreeTextStyle):
@@ -295,7 +307,11 @@ class UpdateFreeText:
     style: FreeTextStyle
     rich_text: RichText | None = None
 
+    fit_to_text: bool = False
+
     def __post_init__(self) -> None:
+        if type(self.fit_to_text) is not bool:
+            raise ValueError("Invalid FreeText fitting request")
         _freetext_identity(self.context, self.annotation_id, self.page_index)
         plain_text(self.text, allow_empty=True)
         if not isinstance(self.style, FreeTextStyle):

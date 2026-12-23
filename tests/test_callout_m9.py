@@ -238,8 +238,7 @@ def test_callout_two_stage_gesture_editor_and_escape(tmp_path, app, monkeypatch,
                                        color=view.text_box_style.text)
         previous_default_height = min(max(
             TEXT_BOX_MIN_SIZE,
-            view._required_text_height(0, CALLOUT_INITIAL_WIDTH,
-                                       view.text_box_style, one_line)),
+            view._draft_text_height(CALLOUT_INITIAL_WIDTH, view.text_box_style, one_line)),
             session.pages[0].height_pt)
         assert expected_rect.y1 - expected_rect.y0 == pytest.approx(previous_default_height)
         editor = view._text_editor
@@ -258,7 +257,8 @@ def test_callout_two_stage_gesture_editor_and_escape(tmp_path, app, monkeypatch,
         wait_until(lambda: session.document_revision == 1)
         model = next(iter(session.annotations.values()))
         assert model.kind == AnnotationKind.CALLOUT and isinstance(model.target, CalloutTarget)
-        assert model.target == preview_target
+        assert model.target.anchor == preview_target.anchor
+        assert model.target.text_rect.x1 < preview_target.text_rect.x1
         record = _inspect(Path(str(source) + ".m8-export.pdf"))["records"][0]
         assert _canonical_callout(record, session.pages[0].height_pt) == callout_line(
             model.target.text_rect, model.target.anchor)
@@ -361,7 +361,7 @@ def test_callout_empty_creation_preview_paints_open_arrow_without_domain_text(
         close_window_discard(window)
 
 
-def test_callout_editor_auto_grows_vertically_and_preserves_anchor(tmp_path, app, pdf_fixture_copy):
+def test_callout_editor_fits_at_confirmation_and_preserves_anchor(tmp_path, app, pdf_fixture_copy):
     source = tmp_path / "m9-autogrow.pdf"; pdf_fixture_copy(source)
     window = MainWindow(); window.resize(1100, 800); window.show()
     try:
@@ -373,7 +373,7 @@ def test_callout_editor_auto_grows_vertically_and_preserves_anchor(tmp_path, app
         assert isinstance(view._editing_target, CalloutTarget)
         grown = view._editing_target
         assert grown.text_rect.x0 == target.text_rect.x0 and grown.text_rect.x1 == target.text_rect.x1
-        assert grown.text_rect.y1 > target.text_rect.y1
+        assert grown == target
         assert grown.anchor == target.anchor
         assert grown.knee == view._callout_target(0, grown.text_rect, target.anchor).knee
         cursor = view._text_editor.textCursor(); cursor.setPosition(0)
@@ -383,17 +383,18 @@ def test_callout_editor_auto_grows_vertically_and_preserves_anchor(tmp_path, app
         rich_grown = view._editing_target
         assert rich_grown.text_rect.x1 - rich_grown.text_rect.x0 == pytest.approx(
             target.text_rect.x1 - target.text_rect.x0)
-        assert rich_grown.text_rect.y1 >= grown.text_rect.y1
+        assert rich_grown == grown
         assert rich_grown.anchor == target.anchor
         view._text_editor.selectAll()
         view.set_text_box_font_family("Helvetica"); view.set_text_box_font_size(12)
         view.set_text_box_bold(False); view.set_text_box_italic(False)
         final_target = view._editing_target
-        assert final_target.text_rect.y1 >= rich_grown.text_rect.y1
+        assert final_target == rich_grown
         assert final_target.anchor == target.anchor
         assert view._confirm_text_box_editor(); wait_until(lambda: session.document_revision == 1)
         model = next(iter(session.annotations.values()))
-        assert model.target == final_target and model.rich_text.plain == "a " * 24
+        assert model.target.text_rect.y1 > final_target.text_rect.y1
+        assert model.target.anchor == anchor and model.rich_text.plain == "a " * 24
     finally:
         close_window_discard(window)
 
@@ -412,7 +413,9 @@ def test_callout_rich_edit_move_resize_anchor_transfer_and_delete(tmp_path, app,
         view.set_callout_enabled(False)
 
         # Rich-text deltas are the identical M8.2 editor path, including partial selection.
-        QTest.mouseDClick(view.viewport(), Qt.MouseButton.LeftButton, pos=_point(view, 0, (280, 155)))
+        rect = model.target.text_rect
+        QTest.mouseDClick(view.viewport(), Qt.MouseButton.LeftButton,
+                           pos=_point(view, 0, ((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2)))
         editor = view._text_editor; cursor = editor.textCursor(); cursor.setPosition(6)
         cursor.setPosition(10, QTextCursor.MoveMode.KeepAnchor); editor.setTextCursor(cursor)
         view.set_text_box_bold(True); view.set_text_box_font_family("Courier")
@@ -434,7 +437,9 @@ def test_callout_rich_edit_move_resize_anchor_transfer_and_delete(tmp_path, app,
         view._update_hover_cursor(QPointF(display.bottomRight().x() + 12, display.bottomRight().y()),
                                   Qt.KeyboardModifier.NoModifier)
         assert view.viewport().cursor().shape() == Qt.CursorShape.SizeFDiagCursor
-        box = _point(view, 0, (300, 190)); moved = _point(view, 0, (340, 215))
+        rect = current.target.text_rect
+        x, y = (rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2
+        box = _point(view, 0, (x, y)); moved = _point(view, 0, (x + 40, y + 25))
         QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=box)
         QTest.mouseMove(view.viewport(), moved, delay=1)
         assert session.annotations[model.annotation_id.value] == current
@@ -470,7 +475,9 @@ def test_callout_rich_edit_move_resize_anchor_transfer_and_delete(tmp_path, app,
                 and anchored.target.knee is not None)
 
         view.set_layout(LayoutMode.DOUBLE)
-        QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=_point(view, 0, (330, 190)))
+        rect = anchored.target.text_rect
+        QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton,
+                         pos=_point(view, 0, ((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2)))
         QTest.mouseMove(view.viewport(), _point(view, 1, (330, 220)), delay=1)
         QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton, pos=_point(view, 1, (330, 220)))
         wait_until(lambda: session.document_revision == 6)

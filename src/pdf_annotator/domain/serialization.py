@@ -304,6 +304,7 @@ def command_to_payload(command: AnnotationCommand) -> Payload:
     if isinstance(command, UpdateFreeText):
         return {**payload, "page_index": command.page_index, "text": command.text,
                 "style": style_to_payload(command.style),
+                **({"fit_to_text": True} if command.fit_to_text else {}),
                 "rich_text": rich_text_to_payload(command.rich_text)}
     if isinstance(command, ResizeFreeText):
         return {**payload, "target": target_to_payload(command.target)}
@@ -316,6 +317,7 @@ def command_to_payload(command: AnnotationCommand) -> Payload:
     if isinstance(command, UpdateCallout):
         return {**payload, "target": target_to_payload(command.target), "text": command.text,
                 "style": style_to_payload(command.style),
+                **({"fit_to_text": True} if command.fit_to_text else {}),
                 "rich_text": rich_text_to_payload(command.rich_text)}
     if isinstance(command, (ResizeCallout, MoveCalloutAnchor)):
         return {**payload, "target": target_to_payload(command.target)}
@@ -328,6 +330,8 @@ def command_to_payload(command: AnnotationCommand) -> Payload:
     if isinstance(command, (CreateFreeText, CreateCallout, CreateInsertText, CreateReplaceText, CreateStickyNote)):
         payload["text"] = command.text
     if isinstance(command, (CreateFreeText, CreateCallout)):
+        if command.fit_to_text:
+            payload["fit_to_text"] = True
         payload["rich_text"] = rich_text_to_payload(command.rich_text)
     if isinstance(command, AUTHORED_CREATIONS) and command.metadata is not None:
         payload["metadata"] = _metadata_payload(command.metadata)
@@ -378,10 +382,11 @@ def command_from_payload(payload: Any) -> AnnotationCommand:
             return MoveFreeText(context, annotation_id, data["page_index"],
                                 data["delta_x"], data["delta_y"])
         if kind == CommandKind.UPDATE_FREE_TEXT:
-            _exact(data, base | {"page_index", "text", "style", "rich_text"}, "FreeText update command")
+            _exact(data, base | {"page_index", "text", "style", "rich_text"} | ({"fit_to_text"} if "fit_to_text" in data else set()), "FreeText update command")
             return UpdateFreeText(context, annotation_id, data["page_index"], data["text"],
                                   style_from_payload(data["style"]),
-                                  rich_text_from_payload(data["rich_text"]))
+                                  rich_text_from_payload(data["rich_text"]),
+                                  fit_to_text=data.get("fit_to_text", False))
         if kind == CommandKind.RESIZE_FREE_TEXT:
             _exact(data, base | {"target"}, "FreeText resize command")
             return ResizeFreeText(context, annotation_id, target_from_payload(data["target"]))
@@ -393,9 +398,10 @@ def command_from_payload(payload: Any) -> AnnotationCommand:
             _exact(data, base | {"page_index", "delta_x", "delta_y"}, "callout move command")
             return MoveCallout(context, annotation_id, data["page_index"], data["delta_x"], data["delta_y"])
         if kind == CommandKind.UPDATE_CALLOUT:
-            _exact(data, base | {"target", "text", "style", "rich_text"}, "callout update command")
+            _exact(data, base | {"target", "text", "style", "rich_text"} | ({"fit_to_text"} if "fit_to_text" in data else set()), "callout update command")
             return UpdateCallout(context, annotation_id, target_from_payload(data["target"]), data["text"],
-                                 style_from_payload(data["style"]), rich_text_from_payload(data["rich_text"]))
+                                 style_from_payload(data["style"]), rich_text_from_payload(data["rich_text"]),
+                                  fit_to_text=data.get("fit_to_text", False))
         if kind == CommandKind.RESIZE_CALLOUT:
             _exact(data, base | {"target"}, "callout resize command")
             return ResizeCallout(context, annotation_id, target_from_payload(data["target"]))
@@ -416,15 +422,17 @@ def command_from_payload(payload: Any) -> AnnotationCommand:
             return CreateHighlight(context, target, style_from_payload(data["style"]), annotation_id,
                                    _editorial_metadata(data.get("metadata")))
         if kind == CommandKind.CREATE_FREE_TEXT:
-            _exact(data, base | {"target", "style", "text", "rich_text"} | metadata_field, "FreeText command")
+            _exact(data, base | {"target", "style", "text", "rich_text"} | metadata_field | ({"fit_to_text"} if "fit_to_text" in data else set()), "FreeText command")
             return CreateFreeText(context, target, data["text"],
                                   style_from_payload(data["style"]), annotation_id,
-                                  rich_text_from_payload(data["rich_text"]), _editorial_metadata(data.get("metadata")))
+                                  rich_text_from_payload(data["rich_text"]), _editorial_metadata(data.get("metadata")),
+                                  fit_to_text=data.get("fit_to_text", False))
         if kind == CommandKind.CREATE_CALLOUT:
-            _exact(data, base | {"target", "style", "text", "rich_text"} | metadata_field, "callout command")
+            _exact(data, base | {"target", "style", "text", "rich_text"} | metadata_field | ({"fit_to_text"} if "fit_to_text" in data else set()), "callout command")
             return CreateCallout(context, target, data["text"],
                                  style_from_payload(data["style"]), annotation_id,
-                                 rich_text_from_payload(data["rich_text"]), _editorial_metadata(data.get("metadata")))
+                                 rich_text_from_payload(data["rich_text"]), _editorial_metadata(data.get("metadata")),
+                                  fit_to_text=data.get("fit_to_text", False))
         if kind == CommandKind.CREATE_DELETE_TEXT:
             _exact(data, base | {"target"} | metadata_field, "delete-text command")
             return CreateDeleteText(context, target, annotation_id, _editorial_metadata(data.get("metadata")))
@@ -621,6 +629,8 @@ def annotation_to_payload(model: AnnotationModel) -> Payload:
             "rich_text": rich_text_to_payload(model.rich_text) if model.rich_text else None}
     if model.metadata is not None:
         payload["metadata"] = _metadata_payload(model.metadata)
+    if model.auto_fit_width is not None:
+        payload["auto_fit_width"] = model.auto_fit_width
     return payload
 
 
@@ -628,7 +638,7 @@ def annotation_from_payload(payload: Any) -> AnnotationModel:
     data = _dict(payload, "annotation")
     _exact(data, {"schema_version", "annotation_id", "document_id", "document_generation",
                   "kind", "target", "text", "style", "ownership", "source", "backing", "rich_text"}
-                  | ({"metadata"} if "metadata" in data else set()),
+                  | ({"metadata", "auto_fit_width"} & data.keys()),
            "annotation")
     if data["schema_version"] != COMMAND_SCHEMA_VERSION:
         raise DomainValidationError(MutationErrorCode.PROTOCOL_ERROR)
@@ -642,7 +652,8 @@ def annotation_from_payload(payload: Any) -> AnnotationModel:
                                backing_from_payload(data["backing"]),
                                rich_text_from_payload(data["rich_text"])
                                if data["rich_text"] is not None else None,
-                               _editorial_metadata(data.get("metadata")))
+                               _editorial_metadata(data.get("metadata")),
+                               data.get("auto_fit_width"))
     except DomainValidationError:
         raise
     except (TypeError, ValueError) as exc:

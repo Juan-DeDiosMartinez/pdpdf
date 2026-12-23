@@ -33,7 +33,12 @@ class AnnotationModel:
     rich_text: RichText | None = None
     metadata: EditorialMetadata | None = None
 
+    auto_fit_width: float | None = None
+
     def __post_init__(self) -> None:
+        if self.auto_fit_width is not None and (type(self.auto_fit_width) not in (int, float)
+                                                or not 0 < self.auto_fit_width < float("inf")):
+            raise ValueError("Invalid FreeText fitting width")
         validate_metadata(self.metadata, editorial=self.kind in (
             AnnotationKind.DELETE_TEXT, AnnotationKind.INSERT_TEXT, AnnotationKind.REPLACE_TEXT))
         if not isinstance(self.annotation_id, AnnotationId):

@@ -75,6 +75,21 @@ def proposal(text: str | None = None, *, operation: str = "replace", page: int =
     }
 
 
+def make_insert_example_pdf(path: Path) -> None:
+    import pymupdf
+
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        for y, line in (
+            (60, "Leggi il testo prima parte)."),
+            (90, "Ripassa la prima lezione."),
+            (120, "Per favore, Luca apri il quaderno."),
+            (150, "Arriva Luca in aula."),
+        ):
+            page.insert_text((40, y), line)
+        pdf.save(path)
+
+
 def make_application_pdf(path: Path, *, changed: bool = False) -> None:
     import pymupdf
 
@@ -474,6 +489,8 @@ if __name__ == "__main__":
         verify_m20_input(path, int(sys.argv[3]), int(sys.argv[4]))
     elif sys.argv[1] == "make-application":
         make_application_pdf(path)
+    elif sys.argv[1] == "make-insert-examples":
+        make_insert_example_pdf(path)
     elif sys.argv[1] == "make-language":
         make_language_pdf(path)
     elif sys.argv[1] == "make-multimodal":

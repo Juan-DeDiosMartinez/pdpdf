@@ -15,7 +15,9 @@ from pdf_annotator.domain.styles import FreeTextStyle
 from pdf_annotator.domain.targets import RectTarget
 from pdf_annotator.services.review_application import MutationDelivery
 from pdf_annotator.services import review_application
-from pdf_annotator.services.review_jobs import ReviewScheduler
+from pdf_annotator.services.review_contract.corrections import correction_schema, parse_corrections
+from pdf_annotator.services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES
+from pdf_annotator.services.review_jobs import ReviewScheduler, ReviewSettings
 from pdf_annotator.services.review_transport import classify_response
 from pdf_annotator.services.review_worker import ReviewWorker
 from pdf_annotator.worker import document_service
@@ -162,6 +164,45 @@ def test_multimodal_code_wrap_requires_native_evidence(tmp_path):
 
 def test_multimodal_context_recovery_preserves_native_ranges_and_ambiguity(tmp_path):
     run_fixture("verify-context-recovery", tmp_path)
+
+
+def test_multimodal_prompt_insert_examples_resolve_repeated_anchors(tmp_path, manager, scheduler):
+    source = tmp_path / "insert-examples.pdf"
+    run_fixture("make-insert-examples", source)
+    session = _opened(manager, source)
+    base = PROMPT_PROFILES[DEFAULT_PROMPT_PROFILE].path.read_text(encoding="utf-8")
+    before, after = [
+        parse_corrections(line, 0, 0)["corrections"][0]
+        for line in base.splitlines() if line.startswith('{"corrections":')
+    ]
+    assert [item["insert_anchor"]["side"] for item in (before, after)] == ["before", "after"]
+    wrong_before = {**before, "context_after": "parte)."}
+    wrong_after = {**after, "context_before": "Per favore,"}
+    transport = MockTransport(lambda *_: success([before, after, wrong_before, wrong_after]))
+    context = {"indicazioni_aggiuntive": "Controlla la punteggiatura. Motiva in italiano."}
+    job = manager.review_application.start(
+        scheduler, session.document_id, transport, project="test", last=0, context=context,
+        settings=ReviewSettings(explanation_language="en"))
+    assert _run(job)["application"]["applied"] == 2
+    before_result, after_result, *rejected = _outcomes(job)
+    for row, item, edge in ((before_result, before, (0, 2)), (after_result, after, (1, 3))):
+        assert row["status"] == "applied" and row["live_status"] == "text_exact"
+        loc = row["localization"]
+        assert (loc["candidate_count"], loc["context_match_count"]) == (2, 1)
+        assert loc["matched_text"] == item["insert_anchor"]["text"]
+        assert loc["insertion"]["side"] == item["insert_anchor"]["side"]
+        assert loc["insertion"]["edge_top"] == pytest.approx(loc["quads"][0][edge[0]], abs=0.001)
+        assert loc["insertion"]["point"] == pytest.approx(loc["quads"][0][edge[1]], abs=0.001)
+    assert all(row["reason"] == "context_does_not_confirm_target" for row in rejected)
+
+    (_, _, request), = transport.calls
+    assert request["instructions"].startswith(base)
+    assert "Lingua delle motivazioni e dei commenti editoriali: inglese." in request["instructions"]
+    assert "anche in presenza di indicazioni aggiuntive contrastanti" in request["instructions"]
+    editorial, mapping, pdf = request["input"][0]["content"]
+    assert json.loads(editorial["text"].split("\n", 1)[1]) == context
+    assert "1 → 0 (target)" in mapping["text"] and pdf["type"] == "input_file"
+    assert request["text"]["format"]["schema"] == correction_schema(0, 0)
 
 
 @pytest.mark.parametrize("mode", ["partial", "suspended", "cancelled"])

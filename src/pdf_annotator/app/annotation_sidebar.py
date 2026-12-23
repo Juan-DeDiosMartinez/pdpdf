@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QDockWidget, QFrame, QHBoxLayout, QLabel, QListWi
 
 from .document_session import DocumentSession
 from .localization import number, pdf_date
-from .theme import COLORS, RADIUS
+from .theme import BORDER, COLORS, RADIUS
 from ..domain.results import HistoryDelta
 from ..domain.annotation_inventory import AnnotationSummary, is_attached_reply
 
@@ -151,7 +151,8 @@ class _AnnotationCards(QStyledItemDelegate):
         painter.save()
         painter.setClipRect(option.rect)
         rect = option.rect.adjusted(0, _ROW_INSET, 0, -_ROW_INSET)
-        if option.state & QStyle.StateFlag.State_Selected:
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        if selected:
             painter.fillRect(rect, QColor(COLORS.active))
         elif option.state & QStyle.StateFlag.State_MouseOver:
             painter.fillRect(rect, QColor(COLORS.hover))
@@ -173,7 +174,7 @@ class _AnnotationCards(QStyledItemDelegate):
             author_font = _author_font(font)
             author_metrics = QFontMetrics(author_font)
             painter.setFont(author_font)
-            painter.setPen(QColor(COLORS.secondary))
+            painter.setPen(QColor(COLORS.primary if selected else COLORS.secondary))
             painter.drawText(body.left(), top + author_metrics.ascent(),
                              author_metrics.elidedText(author, Qt.TextElideMode.ElideRight, body.width()))
             top += author_metrics.height()
@@ -239,12 +240,24 @@ class AnnotationSidebar(QDockWidget):
     annotation_activated = Signal(str)
     detail_requested = Signal(str)
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent=None, *, chrome_height: int | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle(self.tr("Annotations"))
         self.setObjectName("annotation_sidebar")
         self.setAllowedAreas(Qt.DockWidgetArea.RightDockWidgetArea)
         self.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
+        if chrome_height is not None:
+            # Qt adds the top padding twice to the title height. Place any
+            # odd pixel of the chrome divider above the list viewport.
+            padding, remainder = divmod(max(0, chrome_height - self.fontMetrics().height()), 2)
+            self.setStyleSheet(f"""
+                QDockWidget#annotation_sidebar::title {{
+                    background: {COLORS.accent}; color: {COLORS.primary};
+                    padding: {padding}px 9px;
+                    border-bottom: {BORDER - remainder}px solid {COLORS.canvas};
+                }}
+                QListWidget#annotation_list {{ border-top: {remainder}px solid {COLORS.canvas}; }}
+            """)
         self.list = _AnnotationList(self)
         self.list.setObjectName("annotation_list")
         self.list.viewport().setAutoFillBackground(False)

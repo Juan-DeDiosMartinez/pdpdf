@@ -215,7 +215,7 @@ class MainWindow(QMainWindow):
         self.reviews.changed.connect(self._update_review_indicator)
         self.reviews.shutdown_finished.connect(self.close)
         status_bar.addPermanentWidget(self.page_count_label)
-        self.annotation_sidebar = AnnotationSidebar(self)
+        self.annotation_sidebar = AnnotationSidebar(self, chrome_height=chrome_height)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.annotation_sidebar)
         for scrollbar in self.annotation_sidebar.findChildren(QScrollBar):
             scrollbar.setProperty("documentScrollBar", True)

@@ -3,6 +3,8 @@
 from PySide6.QtCore import QCoreApplication, QT_TRANSLATE_NOOP, Qt
 from PySide6.QtWidgets import QMessageBox, QWidget
 
+from .theme import apply_palette
+
 
 _LABELS = {
     QMessageBox.StandardButton.Save: QT_TRANSLATE_NOOP("Confirmation", "Save"),
@@ -16,6 +18,7 @@ _LABELS = {
 def warning_dialog(title: str, text: str, buttons: QMessageBox.StandardButton,
                    parent: QWidget) -> QMessageBox:
     dialog = QMessageBox(QMessageBox.Icon.Warning, title, text, buttons, parent)
+    apply_palette(dialog)
     dialog.setTextFormat(Qt.TextFormat.PlainText)
     for standard, label in _LABELS.items():
         button = dialog.button(standard)

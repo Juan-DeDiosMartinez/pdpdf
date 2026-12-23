@@ -72,6 +72,7 @@ def apply_palette(widget: QWidget, *, dark_dialog: bool = False) -> None:
         (QPalette.ColorRole.Text, COLORS.primary), (QPalette.ColorRole.Button, COLORS.app),
         (QPalette.ColorRole.ButtonText, COLORS.primary), (QPalette.ColorRole.Highlight, COLORS.accent),
         (QPalette.ColorRole.HighlightedText, COLORS.primary), (QPalette.ColorRole.PlaceholderText, COLORS.secondary),
+        (QPalette.ColorRole.ToolTipBase, COLORS.app), (QPalette.ColorRole.ToolTipText, COLORS.primary),
     ):
         palette.setColor(role, QColor(color))
     for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText):
@@ -110,6 +111,8 @@ def application_stylesheet(*, welcome: bool = False) -> str:
                                      background: {COLORS.canvas}; }}
     QAbstractScrollArea#documentViewport {{ border: 0; }}
     QDialog {{ background: {COLORS.app}; }}
+    QMessageBox {{ background: {COLORS.app}; }}
+    QMessageBox QLabel {{ color: {COLORS.primary}; }}
     QScrollArea#welcomePanel, QWidget#welcomeSurface {{ background: {COLORS.canvas}; }}
     QLabel#welcomeTitle {{ color: {COLORS.accent}; }}
     QLabel#welcomeHint {{ color: {COLORS.app}; }}
@@ -174,6 +177,7 @@ def application_stylesheet(*, welcome: bool = False) -> str:
     QMenu::item:disabled {{ color: {COLORS.disabled}; }}
     QMenu::separator {{ height: 1px; background: {COLORS.divider}; margin: {GAP}px 6px; }}
     QLineEdit, QPlainTextEdit, QSpinBox {{ background: {COLORS.surface}; color: {COLORS.primary};
+        selection-background-color: {COLORS.accent}; selection-color: {COLORS.primary};
         border: {BORDER}px solid {COLORS.border}; border-radius: {RADIUS}px; padding: 3px 6px; }}
     QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus {{ border-color: {COLORS.focus}; }}
     QLineEdit:disabled, QPlainTextEdit:disabled, QSpinBox:disabled {{
@@ -204,7 +208,9 @@ def application_stylesheet(*, welcome: bool = False) -> str:
         border-bottom: {BORDER}px solid {COLORS.border}; }}
     QListWidget, QTextEdit#annotation_detail {{ border: 0; }}
     QListWidget#annotation_list, QTextEdit#annotation_detail {{ background: transparent; }}
-    QLabel#annotation_author {{ color: {COLORS.secondary}; }}
+    QTextEdit#annotation_detail {{ color: {COLORS.primary};
+        selection-background-color: {COLORS.accent}; selection-color: {COLORS.primary}; }}
+    QLabel#annotation_author {{ color: {COLORS.primary}; }}
     QWidget#annotation_card QPushButton {{ text-align: left; background: transparent; border-color: transparent; }}
     QWidget#annotation_card QPushButton:hover {{ background: {COLORS.hover}; }}
     QWidget#annotation_card QPushButton:focus {{ border-color: {COLORS.focus}; }}

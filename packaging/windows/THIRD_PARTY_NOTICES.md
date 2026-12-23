@@ -1,8 +1,8 @@
 # Avvisi di terze parti della candidata Windows x64
 
-Questo inventario si applica alla candidata pdpdf v0.22.0 con Python 3.14.10.
+Questo inventario si applica alla candidata pdpdf v0.22.1 con Python 3.14.10.
 RELEASE-SOURCE.json identifica l’esportazione del commit compilato.
-RELEASE-ASSETS.json e SHA256SUMS.txt collegano la ricevuta agli ZIP M42.1.
+SHA256SUMS.txt verifica entrambi gli ZIP M44.3.
 M22.7 ha già prodotto e verificato
 una prima coppia di ZIP, distinta dalle candidate successive.
 Non vengono distribuiti CRT Microsoft app-local o installer Microsoft.

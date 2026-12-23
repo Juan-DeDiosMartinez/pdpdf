@@ -1197,3 +1197,10 @@ Collaudo manuale della candidata confermato dall’utente. Release Latest
 dal commit compilato e cinque asset pubblici verificati per SHA-256.
 Installazione stabile aggiornata con backup verificato di v0.21.0.
 [Rapporto M42.2](M42_2_REPORT.md)
+
+### M44.3 — Candidata pdpdf v0.22.1
+
+Consolidare M43.2–M43.6, M44.1a e M44.2a e preparare una candidata
+portabile Windows x64 Windowed con CRT di sistema da un commit esatto.
+Eseguire AT-RC-01 e le sole verifiche mirate di packaging. Il collaudo
+manuale della candidata precede pubblicazione e aggiornamento dello stabile.

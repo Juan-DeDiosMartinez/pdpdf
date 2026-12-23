@@ -1977,3 +1977,14 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
 - **Installazione stabile PASS per le verifiche statiche.** Inventario
   della v0.22.0 e backup v0.21.0 verificati. Collegamenti, integrazione
   Apri con, associazione PDF e profilo conservati. [Rapporto M42.2](M42_2_REPORT.md)
+
+## M44.3 — Candidata pdpdf v0.22.1
+
+- **PASS manuale sul checkout** confermato dall’utente per M43.5, M43.6 e M44.1a.
+- **Suite strict precedente a M44.2a.** 1.854 passati, 4 falliti e 1 skip
+  storico. M44.2a ha poi superato tutti e quattro i casi, 95 regressioni
+  mirate e 20 verifiche grafiche. Suite completa successiva **NOT RUN**.
+- **AT-RC-01** comprende PE, risorse, cataloghi, prompt, licenze, integrità,
+  provenienza e riservatezza. **AT-RC-02–04, AT-I18N-09 e AT-M38-05** richiedono
+  il collaudo manuale sulla candidata. Includere il contrasto, l’adattamento
+  dei riquadri e il rifiuto del ridimensionamento con overflow.

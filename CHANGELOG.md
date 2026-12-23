@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.22.1 — Candidata pdpdf Windows x64
+
+- Localizzazione più affidabile delle correzioni IA e istruzioni multimodali
+  più precise per indicare il punto di inserimento.
+- Migliore contrasto nel pannello Annotazioni, nelle selezioni e nei dialoghi.
+- Adattamento di caselle di testo e Callout alla conferma. Il ridimensionamento
+  manuale delle annotazioni create nella sessione viene rifiutato se taglierebbe il testo.
+
+[Note di rilascio in italiano e inglese](RELEASE_NOTES_0_22_1.md)
+
 ## 0.21.0 — Candidata pdpdf Windows x64
 
 - Nuova identità pdpdf e pacchetto portabile con `pdpdf.exe`.

@@ -2,6 +2,8 @@
 
 [English](README.md) · [Scarica pdpdf v0.22.0 per Windows x64](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/download/v0.22.0/pdpdf-0.22.0-windows-x64.zip) · [Note di rilascio v0.22.0](RELEASE_NOTES_0_22_0.md)
 
+[Note della candidata v0.22.1](RELEASE_NOTES_0_22_1.md#italiano)
+
 pdpdf, precedentemente denominato fuPDF, è un'applicazione desktop per leggere e annotare PDF su Windows. Puoi
 lavorare su più documenti in schede indipendenti e salvare i commenti come
 annotazioni native, mantenendo il testo originale del PDF.

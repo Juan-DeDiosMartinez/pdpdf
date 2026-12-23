@@ -24,6 +24,8 @@ preserving the original page text.
 [Download pdpdf v0.22.0 for Windows x64](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/download/v0.22.0/pdpdf-0.22.0-windows-x64.zip) ·
 [Release notes and checksums](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.22.0)
 
+[v0.22.1 candidate notes](RELEASE_NOTES_0_22_1.md#english)
+
 The historical [fuPDF v0.20.1 release](https://github.com/Juan-DeDiosMartinez/pdpdf/releases/tag/v0.20.1)
 uses the original archive and executable names.
 

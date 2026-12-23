@@ -142,12 +142,19 @@ def test_long_plain_readonly_copy_metadata_and_no_document_mutation(opened):
     original = path.read_bytes()
     before = session.document_revision, session.dirty, session.history_length
     commands = session.worker.submitted_counts[Operation.ANNOTATION_COMMAND]
+    sidebar = window.annotation_sidebar
+    sidebar.show()
     detail = read_group(window, session, root(session))
+    QTest.keyClick(sidebar.list, Qt.Key.Key_Space)
+    assert detail.isVisible()
     text = detail.toPlainText()
     assert text.startswith("Contenuto editoriale\nè\n\nMotivazioni / risposte")
     assert LONG_REASON in text and "Autrice esterna" in text
     assert text.count(LONG_REASON) == 1
     assert detail.isReadOnly() and detail.verticalScrollBar().maximum() > 0
+    scroll = detail.verticalScrollBar()
+    scroll.setValue(scroll.maximum())
+    assert scroll.value() == scroll.maximum() > 0
     detail.selectAll()
     QTest.keySequence(detail, QKeySequence.StandardKey.Copy)
     assert QApplication.clipboard().text() == text

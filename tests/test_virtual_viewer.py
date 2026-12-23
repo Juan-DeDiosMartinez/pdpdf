@@ -11,6 +11,7 @@ from PySide6.QtTest import QTest
 import pytest
 
 from pdf_annotator.app.document_session import Lifecycle
+from pdf_annotator.app.theme import COLORS
 from pdf_annotator.viewer.coordinate_mapper import PageGeometry
 from pdf_annotator.viewer.layout_engine import (LayoutMode, PAGE_COLUMN_GAP, PAGE_GAP, PAGE_MARGIN,
                                                 PAGE_ROW_GAP, PageLayout, SingleLayout)
@@ -671,7 +672,7 @@ def test_spread_seam_is_one_physical_pixel_at_fractional_zoom(pdf_files, window,
     seam = floor(right.left() * dpr)
     assert 2 <= seam < snapshot.width() - 2
     y = floor((right.top() + 10) * dpr)
-    background = QColor("#595c61")
+    background = QColor(COLORS.canvas)
     assert sum(snapshot.pixelColor(seam + dx, y) == background for dx in range(-2, 3)) == 1
 
 

@@ -1329,10 +1329,6 @@ Copia di recupero: {paths}</translation>
         <translation>Il riquadro non è più disponibile.</translation>
     </message>
     <message>
-        <source>The text does not fit in the available space on the page.</source>
-        <translation>Il testo non entra nello spazio disponibile della pagina.</translation>
-    </message>
-    <message>
         <source>The text is invalid.</source>
         <translation>Il contenuto del testo non è valido.</translation>
     </message>

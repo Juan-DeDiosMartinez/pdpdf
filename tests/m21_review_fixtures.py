@@ -229,6 +229,93 @@ def verify_repeated_label_context() -> None:
         "ambiguous", 2, 2, "context_not_unique")
 
 
+def raw_review_line(y: int, *pieces: tuple[str, str], x: int = 40) -> dict:
+    x0 = x
+    spans = []
+    for font, text in pieces:
+        chars = []
+        for char in text:
+            width = 6 if font == "Code" else (4 if char in " i." else 7)
+            chars.append({"c": char, "origin": (x, y), "bbox": (x, y - 8, x + width, y + 2)})
+            x += width
+        spans.append({"font": font, "chars": chars, "flags": 0, "size": 10, "color": 0,
+                      "ascender": .8, "descender": -.2,
+                      "bbox": (chars[0]["origin"][0], y - 8, x, y + 2)})
+    return {"dir": (1., 0.), "wmode": 0, "bbox": (x0, y - 8, x, y + 2), "spans": spans}
+
+
+def verify_context_recovery() -> None:
+    import pymupdf
+
+    from pdf_annotator.domain.geometry import PageBounds
+    from pdf_annotator.domain.identifiers import new_command_id
+    from pdf_annotator.worker.review_localization import localize_item
+    from pdf_annotator.worker.review_localization_text import PageMatcher, build_run
+
+    bounds = PageBounds(800, 400)
+
+    def run(*lines, block=0, x=40, leading=13):
+        return build_run([(block if i else 0, raw_review_line(
+            100 + i * leading, ("Prose", text), x=x if i else 40))
+            for i, text in enumerate(lines)], bounds)
+
+    def check(*runs, query="dato", before="pagina", after="corretta", graphics=(), op="replace"):
+        item = proposal(query, operation=op, side="after" if op == "insert" else None)
+        item.update(context_before=before, context_after=after)
+        return localize_item(0, item, PageMatcher(runs, bounds, graphics=lambda: graphics), new_command_id())
+
+    other = run("altro dato diverso")
+    for parts in (("pagi-", "na dato corretta"), ("pagina dato cor-", "retta"),
+                  ("pagi\u00ad", "na dato corretta"),
+                  ("pagi-", "na dato cor-", "retta")):
+        target = run(*parts)
+        hit = check(other, target, op="delete")
+        reference = check(target, op="delete")
+        assert hit.applicable and hit.matched_text == "dato" and hit.context_match_count == 1
+        assert hit.source_range == {**reference.source_range, "run_index": 1}
+        assert hit.quads == reference.quads
+        assert not check(other, target, after="diversa").applicable
+        assert not check(other, target, before="altra").applicable
+        assert check(target, target).context_match_count == 2
+        assert not check(other, target, op="comment").applicable
+
+    first = run("pagi-", "na dato corretta")
+    assert not check(other, first, before="pagina dato", op="insert").applicable
+    assert not check(other, first, after=None).applicable
+    assert not check(other, first, graphics=[pymupdf.Rect(20, 102, 300, 103)]).applicable
+    for bad in (run("pagi-na dato corretta"), run("pagi-", "Na dato corretta"),
+                run("pagi-", "na dato corretta", leading=25),
+                run("pagi-", "na dato corretta", block=1), run("pagi-", "na dato corretta", x=300),
+                run("pagi-", "na dato corretta", x=55), run("pagi-", "na \ufffd dato corretta")):
+        assert not check(other, bad).applicable
+    assert not check(other, run("alto-", "piano dato corretta"), run("Alto-piano"),
+                     before="altopiano").applicable
+    assert check(other, run("alto-piano pagi-", "na dato corretta"), before="alto-piano pagina").applicable
+
+    exact = run("altro dato unico diverso")
+    wrapped = run("pagina dato  ", "unico corretta")
+    hyphen = run("pagina dato uni-", "co corretta")
+    good = run("pagina dato unico corretta")
+    for target in (wrapped, hyphen):
+        hit = check(exact, exact, target, query="dato unico")
+        assert (hit.status, hit.candidate_count, hit.context_match_count) == ("text_normalized", 3, 1)
+        assert hit.source_range["run_index"] == 2 and len(hit.quads) == 2
+        assert hit.matched_text == target.text[7:-9]
+        # Live confirmation selects the full first line including layout spaces.
+        last = target.glyphs[target.lines[0].end - 1]
+        assert hit.quads[0][1][0] == last.quad.upper_right.x
+        assert not check(exact, exact, target, query="dato unico", before="altra").applicable
+        assert not check(exact, exact, target, query="dato unico", after=None).applicable
+        preferred = check(good, exact, target, query="dato unico")
+        assert preferred.status == "text_exact" and preferred.source_range["run_index"] == 0
+    multiple = check(exact, exact, wrapped, hyphen, query="dato unico")
+    assert multiple.status == "ambiguous" and multiple.context_match_count == 2
+    assert not check(good, good, wrapped, query="dato unico").applicable
+    ligature = check(run("altro filo diverso"), run("secondo filo diverso"),
+                     run("pagina ﬁlo corretta"), query="filo")
+    assert ligature.status == "text_normalized" and ligature.matched_text == "ﬁlo"
+
+
 def verify_code_wrap() -> None:
     import pymupdf
 
@@ -242,19 +329,7 @@ def verify_code_wrap() -> None:
     item = proposal(query)
     item.update(context_before="Usiamo", context_after=", poi")
 
-    def line(y, *pieces, x=40):
-        x0 = x
-        spans = []
-        for font, text in pieces:
-            chars = []
-            for char in text:
-                width = 6 if font == "Code" else (4 if char in " i." else 7)
-                chars.append({"c": char, "origin": (x, y), "bbox": (x, y - 8, x + width, y + 2)})
-                x += width
-            spans.append({"font": font, "chars": chars, "flags": 0, "size": 10, "color": 0,
-                          "ascender": .8, "descender": -.2,
-                          "bbox": (chars[0]["origin"][0], y - 8, x, y + 2)})
-        return {"dir": (1., 0.), "wmode": 0, "bbox": (x0, y - 8, x, y + 2), "spans": spans}
+    line = raw_review_line
 
     def result(runs, graphics=(), **fields):
         return localize_item(0, {**item, **fields}, PageMatcher(runs, bounds, graphics=lambda: graphics),
@@ -407,6 +482,8 @@ if __name__ == "__main__":
         verify_repeated_label_context()
     elif sys.argv[1] == "verify-code-wrap":
         verify_code_wrap()
+    elif sys.argv[1] == "verify-context-recovery":
+        verify_context_recovery()
     elif sys.argv[1] == "inspect-application":
         print(json.dumps(application_pdf_state(path), ensure_ascii=True))
     elif sys.argv[1] == "verify-application-evidence":

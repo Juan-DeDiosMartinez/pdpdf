@@ -92,8 +92,23 @@ def localize_item(index: int, item: dict[str, Any], matcher: PageMatcher | None,
         return result
     context_required = wrapped or len(candidates) > 1 or (
         item["operation"] == "comment" and item["original_text"] is None and after is not None)
+    recovered = False
     if context_required and (before or after):
         corroborated = [match for match in candidates if matcher.context_agrees(match, before, after, side)]
+        if (not corroborated and not wrapped and item["operation"] in ("replace", "delete")
+                and before and before.strip() and after and after.strip()):
+            # Retry only failed disambiguation. Never choose between two
+            # confirmed spans, or count a native span twice across views.
+            alternatives = list(candidates)
+            if status == "text_exact":
+                exact = set(candidates)
+                alternatives.extend(m for m in matcher.normalized_candidates(query) if m not in exact)
+            corroborated = [m for m in alternatives if matcher.continuous_context(m, before, after)]
+            if corroborated:
+                recovered = True
+                result.candidate_count = len(alternatives)
+                if corroborated[0] not in candidates:
+                    status = "text_normalized"
         result.context_match_count = len(corroborated)
         if len(corroborated) != 1:
             result.status = "ambiguous" if len(candidates) > 1 else "unresolved"
@@ -105,8 +120,9 @@ def localize_item(index: int, item: dict[str, Any], matcher: PageMatcher | None,
         return result
 
     match = candidates[0]
-    chars, quads = matcher.geometry(match, page_text_id,
-                                    collapsed_whitespace=status == "text_normalized" and side is None)
+    # For recovered spans use the same native whitespace as live range confirmation.
+    chars, quads = matcher.geometry(
+        match, page_text_id, collapsed_whitespace=status == "text_normalized" and side is None and not recovered)
     if not quads:
         result.reason = "target_geometry_unverified"
         return result

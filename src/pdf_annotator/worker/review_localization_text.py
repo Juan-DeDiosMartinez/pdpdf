@@ -1,5 +1,6 @@
 """Native PDF text runs and reversible matching for the M20.2 experiment."""
 
+from bisect import bisect_left
 from dataclasses import dataclass, replace
 from itertools import islice
 from math import hypot
@@ -206,7 +207,7 @@ def glyph_midpoint(quad: PdfQuad) -> pymupdf.Point:
                          (quad.upper_left.y + quad.lower_right.y) / 2)
 
 
-def continuous_code_glyphs(glyphs: tuple[TextCharacter | None, ...]) -> bool:
+def continuous_glyphs(glyphs: tuple[TextCharacter | None, ...]) -> bool:
     previous = None
     for glyph in glyphs:
         if glyph is None:
@@ -350,10 +351,13 @@ class PageMatcher:
                  for start, end in occurrences(run.text, query)]
         if exact:
             return "text_exact", exact
+        return "text_normalized", self.normalized_candidates(query)
+
+    def normalized_candidates(self, query: str) -> list[Match]:
         needle = normalized(query).text
         matches: set[Match] = set()
-        for index, run in enumerate(self.runs):
-            views = [self.views[index]]
+        for index, ordinary in enumerate(self.views):
+            views = [ordinary]
             if index in self.dehyphenated:
                 views.append(self.dehyphenated[index])
             for view in views:
@@ -363,7 +367,90 @@ class PageMatcher:
                             end < len(spans) and spans[end] == spans[end - 1]):
                         continue
                     matches.add(Match(index, spans[start][0], spans[end - 1][1]))
-        return "text_normalized", sorted(matches, key=lambda m: (m.run_index, m.start, m.end))
+        return sorted(matches, key=lambda m: (m.run_index, m.start, m.end))
+
+    def continuous_context(self, match: Match, before: str, after: str) -> bool:
+        """Check both sides against native prose, without extending the selection."""
+        run = self.runs[match.run_index]
+        if run.code_font:
+            return False
+        prefix = normalized(before).text.strip()
+        suffix = normalized(after).text.strip()
+        view = self.dehyphenated.get(match.run_index, self.views[match.run_index])
+        spans = view.source_spans
+        left = bisect_left(spans, (match.start,))
+        right = bisect_left(spans, (match.end,))
+        if (left == right or spans[left][0] != match.start or spans[right - 1][1] != match.end
+                or (left and word_character(view.text[left - 1]) and word_character(view.text[left]))
+                or (right < len(spans) and word_character(view.text[right - 1]) and word_character(view.text[right]))):
+            return False
+        lhs, rhs = view.text[:left].rstrip(), view.text[right:].lstrip()
+        cut = len(lhs) - len(prefix)
+        if (not prefix or not suffix or not lhs.endswith(prefix) or not rhs.startswith(suffix)
+                or (cut and word_character(lhs[cut - 1]) and word_character(prefix[0]))
+                or (len(rhs) > len(suffix) and word_character(rhs[len(suffix)]) and word_character(suffix[-1]))):
+            return False
+
+        start = spans[cut][0]
+        end = spans[len(view.text) - len(rhs) + len(suffix) - 1][1]
+        if SEPARATOR in run.text[start:end] or run.text.count("\n", start, end) > MAX_BOUNDARIES:
+            return False
+        # A visible hyphen is ambiguous. Keep it when the unbroken compound
+        # occurs on the page, or the next line starts like a new sentence.
+        for split in LINE_HYPHEN.finditer(run.text, start, end):
+            if not run.text[split.end()].islower():
+                return False
+            a, b = split.start(), split.end()
+            while a and run.text[a - 1].isalpha():
+                a -= 1
+            while b < len(run.text) and run.text[b].isalpha():
+                b += 1
+            compound = run.text[a:split.start()] + "-" + run.text[split.end():b]
+            if run.text[split.start()] == "-" and any(compound.casefold() in other.text.casefold()
+                                                       for other in self.runs):
+                return False
+        return self._continuous_layout(run, start, end)
+
+    def _continuous_layout(self, run: TextRun, start: int, end: int) -> bool:
+        lines = [line for line in run.lines if line.end > start and line.start < end]
+        if (not lines or len(lines) != run.text.count("\n", start, end) + 1
+                or any(line.block_index != lines[0].block_index or line.direction != (1., 0.)
+                       or line.line_index in run.unsupported_insertion_lines for line in lines)):
+            return False
+        if self._graphics is None:
+            self._graphics = self._load_graphics()
+        if len(self._graphics) > MAX_GRAPHICS:
+            return False
+        previous = None
+        margin = None
+        for line in lines:
+            glyphs = run.glyphs[max(start, line.start):min(end, line.end)]
+            if not glyphs or not continuous_glyphs(glyphs):
+                return False
+            # Compare the body margin, allowing a hanging list marker.
+            body = line.start
+            tab = run.text.find("\t", body, line.end)
+            if tab >= 0:
+                if previous is not None:
+                    return False
+                body = tab + 1
+                while body < line.end and run.text[body].isspace():
+                    body += 1
+            if body >= line.end or run.glyphs[body] is None:
+                return False
+            quad = run.glyphs[body].quad
+            height = quad.lower_left.y - quad.upper_left.y
+            if margin is not None and abs(quad.upper_left.x - margin) > .35 * height:
+                return False
+            margin = quad.upper_left.x
+            first = glyph_midpoint(glyphs[0].quad)
+            if previous is not None and (not .5 * height <= first.y - previous.y <= 1.8 * height
+                                         or not clear_graphic_path(previous, first, self._graphics)):
+                return False
+            previous = glyph_midpoint(glyphs[-1].quad)
+            if not clear_graphic_path(first, previous, self._graphics):
+                return False
+        return True
 
     def code_wrapped_candidates(self, query: str) -> list[Match]:
         if not 0 < len(query) <= MAX_QUERY or "." not in query or "\n" in query or not query.endswith(")"):
@@ -382,8 +469,8 @@ class PageMatcher:
                     or run.text[separator + 1:end] != query[split:]
                     or not safe_prefix(run.text[:start])
                     or (start and word_character(run.text[start - 1]))
-                    or not continuous_code_glyphs(run.glyphs[start:separator])
-                    or not continuous_code_glyphs(run.glyphs[separator + 1:end])):
+                    or not continuous_glyphs(run.glyphs[start:separator])
+                    or not continuous_glyphs(run.glyphs[separator + 1:end])):
                 continue
             if (start and run.glyphs[start - 1] == run.glyphs[start]) or (
                     end < len(run.glyphs) and run.glyphs[end] == run.glyphs[end - 1]):
